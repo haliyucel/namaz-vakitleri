@@ -10,7 +10,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const MAIN = path.join(ROOT, 'entry', 'src', 'main');
-const JS_DEFAULT = path.join(MAIN, 'js', 'default');
+const JS_DEFAULT = path.join(MAIN, 'js', 'MainAbility');
 
 // Load ES-module style common files safely in CommonJS Node test runner
 function loadWatchModule(relPath) {
@@ -106,7 +106,7 @@ test('config.json, strings, all 4 pages, and PNG icons are valid for Lite Wearab
 
   assert(cfg.module.deviceType.includes('liteWearable'), 'Must target liteWearable');
   assert.strictEqual(cfg.module.js[0].window.designWidth, 408, 'Watch Fit 4 Pro designWidth=408');
-  assert(strNames.has('app_name') && strNames.has('mainability_description') && strNames.has('reason_vibrate'));
+  assert(strNames.has('MainAbility_label') && strNames.has('MainAbility_desc') && strNames.has('reason_vibrate'));
 
   const pages = cfg.module.js[0].pages;
   assert.strictEqual(pages.length, 4);

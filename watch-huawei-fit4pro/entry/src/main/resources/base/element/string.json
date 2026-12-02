@@ -1,11 +1,11 @@
 {
   "string": [
     {
-      "name": "app_name",
+      "name": "MainAbility_label",
       "value": "Namaz Vakitleri"
     },
     {
-      "name": "mainability_description",
+      "name": "MainAbility_desc",
       "value": "Huawei Watch Fit 4 Pro icin Diyanet uyumlu namaz vakitleri, kerahat sayaci ve tesbih"
     },
     {

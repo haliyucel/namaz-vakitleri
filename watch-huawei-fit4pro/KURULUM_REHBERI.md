@@ -22,10 +22,8 @@ Huawei akıllı saatler güvenlik gereği imzasız paket kabul etmediği için k
 2. İlk açılışta **Lite Wearable SDK** bileşeninin yüklü olduğundan emin olun (*Settings → OpenHarmony/HarmonyOS SDK*).
 
 ### 3. Projeyi DevEco Studio'da Açın
-- **Yöntem A (Doğrudan Açma):** DevEco Studio → **Open** → `c:\Users\pc\Desktop\namaz\watch-huawei-fit4pro` klasörünü seçin.
-- **Yöntem B (DevEco sürümü farklıysa %100 garantili yöntem):**
-  1. DevEco Studio'da **Create Project → [Lite] Empty Ability** şablonunu seçin, cihaz tipi olarak **Lite Wearable** işaretleyin, paket adını `com.namazvakti.watch` verin.
-  2. Oluşan projenin `entry/src/main/` klasörünün içini, buradaki `watch-huawei-fit4pro/entry/src/main/` dosyalarıyla (`config.json`, `js/`, `resources/`) değiştirin.
+- **DevEco Studio 6.1.1+** ile doğrudan **Open** → `c:\Users\pc\Desktop\namaz\watch-huawei-fit4pro` klasörünü açın.
+  *(Proje DevEco Studio 6.1.1 resmi `Lite Empty Ability` şablonuna göre `MainAbility` + `hvigorw` ile doğrulanmıştır.)*
 
 ### 4. Saatte Geliştirici Modunu Açın ve İmzalayın
 1. Watch Fit 4 Pro'da: **Ayarlar → Hakkında → Yazılım Sürümü** satırına art arda 7 kez dokunup **Geliştirici Seçenekleri**ni açın.

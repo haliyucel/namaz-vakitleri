@@ -5,6 +5,21 @@ app/build/
 *.apk
 *.aab
 
+# HarmonyOS / DevEco Studio build & signing secrets (NEVER commit certs/profiles)
+.hvigor/
+oh_modules/
+hvigorfile.ts.bak
+*.hap
+*.app
+*.bin
+*.p12
+*.cer
+*.p7b
+*.csr
+watch-huawei-fit4pro/entry/build/
+watch-huawei-fit4pro/.hvigor/
+watch-huawei-fit4pro/oh_modules/
+
 # Local SDK & Signing secrets (NEVER commit keystore)
 local.properties
 release.keystore
