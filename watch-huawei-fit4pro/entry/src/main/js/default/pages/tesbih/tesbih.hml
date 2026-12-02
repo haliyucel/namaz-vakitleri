@@ -1,0 +1,40 @@
+<div class="root" onswipe="handleSwipe">
+  <div class="header">
+    <text class="zikir-title">{{ zikirName }}</text>
+    <div class="mode-pill" onclick="toggleTarget">
+      <text class="mode-text">Hedef: {{ targetCount }}</text>
+    </div>
+  </div>
+
+  <!-- Large Tactile Tap Area -->
+  <div class="tap-circle" onclick="increment">
+    <text class="count-num">{{ count }}</text>
+    <text class="count-target">/ {{ targetCount }}</text>
+    <text class="total-label">Toplam: {{ totalCount }}</text>
+  </div>
+
+  <!-- Quick Controls -->
+  <div class="action-row">
+    <div class="action-btn" onclick="resetCount">
+      <text class="action-text">Sıfırla</text>
+    </div>
+    <div class="action-btn" onclick="nextZikir">
+      <text class="action-text">Sonraki Zikir</text>
+    </div>
+  </div>
+
+  <div class="nav-bar">
+    <div class="nav-btn" onclick="goIndex">
+      <text class="nav-text">Sayaç</text>
+    </div>
+    <div class="nav-btn" onclick="goVakitler">
+      <text class="nav-text">Vakit</text>
+    </div>
+    <div class="nav-btn-active">
+      <text class="nav-text-active">Tesbih</text>
+    </div>
+    <div class="nav-btn" onclick="goSehir">
+      <text class="nav-text">Şehir</text>
+    </div>
+  </div>
+</div>

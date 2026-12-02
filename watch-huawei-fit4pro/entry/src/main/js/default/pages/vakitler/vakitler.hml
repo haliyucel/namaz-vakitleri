@@ -1,0 +1,47 @@
+<div class="root" onswipe="handleSwipe">
+  <div class="header">
+    <text class="header-title">{{ cityName }} • Vakitler</text>
+    <text class="header-sub">{{ hijriText }}</text>
+  </div>
+
+  <list class="vakit-list">
+    <list-item class="vakit-item" for="{{ prayerRows }}" tid="id">
+      <div class="row-card" style="background-color: {{ $item.bgColor }}; border-color: {{ $item.borderColor }};">
+        <div class="row-left">
+          <text class="row-name" style="color: {{ $item.nameColor }};">{{ $item.name }}</text>
+          <text class="row-tag" if="{{ $item.isNext }}">Sıradaki</text>
+        </div>
+        <text class="row-time" style="color: {{ $item.timeColor }};">{{ $item.timeText }}</text>
+      </div>
+    </list-item>
+
+    <list-item class="section-item">
+      <text class="section-title">Kerahat Vakitleri (45 dk)</text>
+    </list-item>
+
+    <list-item class="kerahat-item" for="{{ kerahatRows }}" tid="id">
+      <div class="kerahat-card" style="background-color: {{ $item.bgColor }}; border-color: {{ $item.borderColor }};">
+        <div class="k-top-row">
+          <text class="k-name" style="color: {{ $item.nameColor }};">{{ $item.title }}</text>
+          <text class="k-rem-badge" if="{{ $item.isActive }}">AKTİF {{ $item.remainingText }}</text>
+        </div>
+        <text class="k-range">{{ $item.rangeText }}</text>
+      </div>
+    </list-item>
+  </list>
+
+  <div class="nav-bar">
+    <div class="nav-btn" onclick="goIndex">
+      <text class="nav-text">Sayaç</text>
+    </div>
+    <div class="nav-btn-active">
+      <text class="nav-text-active">Vakit</text>
+    </div>
+    <div class="nav-btn" onclick="goTesbih">
+      <text class="nav-text">Tesbih</text>
+    </div>
+    <div class="nav-btn" onclick="goSehir">
+      <text class="nav-text">Şehir</text>
+    </div>
+  </div>
+</div>

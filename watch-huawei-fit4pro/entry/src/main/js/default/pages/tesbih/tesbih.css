@@ -1,0 +1,143 @@
+.root {
+  width: 408px;
+  height: 480px;
+  background-color: #000000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 20px;
+  padding-bottom: 18px;
+}
+
+.header {
+  width: 368px;
+  height: 44px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.zikir-title {
+  font-size: 24px;
+  color: #F6DF9E;
+}
+
+.mode-pill {
+  height: 36px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 18px;
+  background-color: #122921;
+  border-width: 1px;
+  border-color: #226650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mode-text {
+  font-size: 18px;
+  color: #C7E8DC;
+}
+
+.tap-circle {
+  width: 246px;
+  height: 246px;
+  border-radius: 123px;
+  background-color: #0B2E22;
+  border-width: 4px;
+  border-color: #E5B95C;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.count-num {
+  font-size: 76px;
+  color: #FFFFFF;
+}
+
+.count-target {
+  font-size: 24px;
+  color: #F6DF9E;
+  margin-top: 2px;
+}
+
+.total-label {
+  font-size: 17px;
+  color: #93B8AA;
+  margin-top: 8px;
+}
+
+.action-row {
+  width: 368px;
+  height: 48px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.action-btn {
+  width: 176px;
+  height: 44px;
+  border-radius: 22px;
+  background-color: #14221D;
+  border-width: 1px;
+  border-color: #2A473D;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.action-text {
+  font-size: 19px;
+  color: #DCECE6;
+}
+
+.nav-bar {
+  width: 368px;
+  height: 60px;
+  border-radius: 30px;
+  background-color: #121C18;
+  border-width: 1px;
+  border-color: #223830;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-around;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.nav-btn {
+  width: 84px;
+  height: 46px;
+  border-radius: 23px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-btn-active {
+  width: 84px;
+  height: 46px;
+  border-radius: 23px;
+  background-color: #0E6B4E;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-text {
+  font-size: 18px;
+  color: #8CA89E;
+}
+
+.nav-text-active {
+  font-size: 18px;
+  color: #FFFFFF;
+}

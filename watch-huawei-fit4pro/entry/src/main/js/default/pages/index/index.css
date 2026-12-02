@@ -1,0 +1,243 @@
+.root {
+  width: 408px;
+  height: 480px;
+  background-color: #000000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 20px;
+  padding-bottom: 18px;
+}
+
+.header {
+  width: 368px;
+  height: 40px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.city-pill {
+  height: 36px;
+  padding-left: 14px;
+  padding-right: 14px;
+  border-radius: 18px;
+  background-color: #103226;
+  border-width: 1px;
+  border-color: #1D684E;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.city-text {
+  font-size: 20px;
+  color: #F6DF9E;
+}
+
+.credit-text {
+  font-size: 16px;
+  color: #8BA89E;
+}
+
+.hero-card {
+  width: 368px;
+  height: 222px;
+  border-radius: 26px;
+  background-color: #0B2A20;
+  border-width: 2px;
+  border-color: #156248;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.hero-label {
+  font-size: 22px;
+  color: #B8DDD0;
+  margin-bottom: 4px;
+}
+
+.hero-timer {
+  font-size: 56px;
+  color: #FFFFFF;
+  margin-bottom: 10px;
+}
+
+.hero-progress {
+  width: 316px;
+  height: 10px;
+  color: #E5B95C;
+  background-color: #194537;
+  margin-bottom: 14px;
+}
+
+.hero-meta-row {
+  width: 330px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-time-badge {
+  font-size: 22px;
+  color: #F6DF9E;
+  margin-bottom: 2px;
+}
+
+.hero-hijri {
+  font-size: 17px;
+  color: #9CC0B3;
+}
+
+.hero-card-kerahat {
+  width: 368px;
+  height: 222px;
+  border-radius: 26px;
+  background-color: #3B1805;
+  border-width: 2px;
+  border-color: #E07A20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.kerahat-badge {
+  height: 28px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 14px;
+  background-color: #C65D07;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.kerahat-badge-text {
+  font-size: 16px;
+  color: #FFFFFF;
+}
+
+.kerahat-title {
+  font-size: 21px;
+  color: #FFF0A8;
+  margin-bottom: 2px;
+}
+
+.kerahat-timer {
+  font-size: 52px;
+  color: #FFFFFF;
+  margin-bottom: 4px;
+}
+
+.kerahat-sub {
+  font-size: 17px;
+  color: #FFD9A0;
+  margin-bottom: 4px;
+}
+
+.kerahat-next {
+  font-size: 16px;
+  color: #E8C3A0;
+}
+
+.mini-strip {
+  width: 368px;
+  height: 78px;
+  border-radius: 20px;
+  background-color: #101A16;
+  border-width: 1px;
+  border-color: #1E332B;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-around;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.mini-cell {
+  width: 110px;
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.mini-divider {
+  width: 1px;
+  height: 40px;
+  background-color: #243A32;
+}
+
+.mini-lbl {
+  font-size: 17px;
+  color: #93B0A5;
+  margin-bottom: 2px;
+}
+
+.mini-val {
+  font-size: 23px;
+  color: #FFFFFF;
+}
+
+.mini-val-gold {
+  font-size: 23px;
+  color: #F6DF9E;
+}
+
+.nav-bar {
+  width: 368px;
+  height: 60px;
+  border-radius: 30px;
+  background-color: #121C18;
+  border-width: 1px;
+  border-color: #223830;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-around;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.nav-btn {
+  width: 84px;
+  height: 46px;
+  border-radius: 23px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-btn-active {
+  width: 84px;
+  height: 46px;
+  border-radius: 23px;
+  background-color: #0E6B4E;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-text {
+  font-size: 18px;
+  color: #8CA89E;
+}
+
+.nav-text-active {
+  font-size: 18px;
+  color: #FFFFFF;
+}

@@ -1,0 +1,64 @@
+<div class="root" onswipe="handleSwipe">
+  <!-- Top Header: City + Developer Credit -->
+  <div class="header">
+    <div class="city-pill" onclick="goSehir">
+      <text class="city-text">{{ cityName }}</text>
+    </div>
+    <text class="credit-text">Hasan Ali Yücel</text>
+  </div>
+
+  <!-- Hero Card: Turns Deep Amber during Active Kerahat, Emerald otherwise -->
+  <div class="hero-card" if="{{ !isKerahat }}">
+    <text class="hero-label">{{ nextName }} Vaktine Kalan</text>
+    <text class="hero-timer">{{ remainingText }}</text>
+    <progress class="hero-progress" type="horizontal" percent="{{ progressPercent }}"></progress>
+    <div class="hero-meta-row">
+      <text class="hero-time-badge">{{ nextName }} • {{ nextTimeText }}</text>
+      <text class="hero-hijri">{{ hijriText }}</text>
+    </div>
+  </div>
+
+  <div class="hero-card-kerahat" if="{{ isKerahat }}">
+    <div class="kerahat-badge">
+      <text class="kerahat-badge-text">KERAHAT VAKTİ</text>
+    </div>
+    <text class="kerahat-title">{{ kerahatTitle }}</text>
+    <text class="kerahat-timer">{{ kerahatRemainingText }}</text>
+    <text class="kerahat-sub">Çıkışa kalan • {{ kerahatRange }}</text>
+    <text class="kerahat-next">Sıradaki: {{ nextName }} {{ nextTimeText }} ({{ remainingText }})</text>
+  </div>
+
+  <!-- Compact Upcoming Strip (tap to view all 6 prayers) -->
+  <div class="mini-strip" onclick="goVakitler">
+    <div class="mini-cell">
+      <text class="mini-lbl">{{ preview1Name }}</text>
+      <text class="mini-val-gold">{{ preview1Time }}</text>
+    </div>
+    <div class="mini-divider"></div>
+    <div class="mini-cell">
+      <text class="mini-lbl">{{ preview2Name }}</text>
+      <text class="mini-val">{{ preview2Time }}</text>
+    </div>
+    <div class="mini-divider"></div>
+    <div class="mini-cell">
+      <text class="mini-lbl">{{ preview3Name }}</text>
+      <text class="mini-val">{{ preview3Time }}</text>
+    </div>
+  </div>
+
+  <!-- Bottom 4-Tab Navigation Bar -->
+  <div class="nav-bar">
+    <div class="nav-btn-active">
+      <text class="nav-text-active">Sayaç</text>
+    </div>
+    <div class="nav-btn" onclick="goVakitler">
+      <text class="nav-text">Vakit</text>
+    </div>
+    <div class="nav-btn" onclick="goTesbih">
+      <text class="nav-text">Tesbih</text>
+    </div>
+    <div class="nav-btn" onclick="goSehir">
+      <text class="nav-text">Şehir</text>
+    </div>
+  </div>
+</div>

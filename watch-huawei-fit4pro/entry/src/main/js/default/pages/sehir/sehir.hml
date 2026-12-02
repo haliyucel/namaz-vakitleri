@@ -1,0 +1,30 @@
+<div class="root" onswipe="handleSwipe">
+  <div class="header">
+    <text class="header-title">Şehir Seç (81 İl)</text>
+    <text class="header-sub">Seçili: {{ currentCityName }}</text>
+  </div>
+
+  <list class="city-list">
+    <list-item class="city-item" for="{{ cityRows }}" tid="id">
+      <div class="city-card" style="background-color: {{ $item.bgColor }}; border-color: {{ $item.borderColor }};" onclick="selectCity($item)">
+        <text class="city-name" style="color: {{ $item.nameColor }};">{{ $item.name }}</text>
+        <text class="check-badge" if="{{ $item.selected }}">Seçili</text>
+      </div>
+    </list-item>
+  </list>
+
+  <div class="nav-bar">
+    <div class="nav-btn" onclick="goIndex">
+      <text class="nav-text">Sayaç</text>
+    </div>
+    <div class="nav-btn" onclick="goVakitler">
+      <text class="nav-text">Vakit</text>
+    </div>
+    <div class="nav-btn" onclick="goTesbih">
+      <text class="nav-text">Tesbih</text>
+    </div>
+    <div class="nav-btn-active">
+      <text class="nav-text-active">Şehir</text>
+    </div>
+  </div>
+</div>
