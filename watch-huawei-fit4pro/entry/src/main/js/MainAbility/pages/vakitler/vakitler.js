@@ -137,6 +137,14 @@ export default {
     router.replace({ uri: 'pages/index/index' });
   },
 
+  triggerAlertTest: function () {
+    this.stopTicker();
+    router.replace({
+      uri: 'pages/index/index',
+      params: { testAlert: true }
+    });
+  },
+
   goTesbih: function () {
     this.stopTicker();
     router.replace({ uri: 'pages/tesbih/tesbih' });

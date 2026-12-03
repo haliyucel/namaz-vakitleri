@@ -146,6 +146,23 @@
   margin-top: 2px;
 }
 
+.test-btn {
+  width: 364px;
+  height: 52px;
+  border-radius: 16px;
+  background-color: #163329;
+  border-width: 2px;
+  border-color: #E5B95C;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.test-btn-text {
+  font-size: 20px;
+  color: #F6DF9E;
+}
+
 .nav-bar {
   width: 368px;
   height: 60px;

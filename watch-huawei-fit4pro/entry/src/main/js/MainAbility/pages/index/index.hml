@@ -1,64 +1,111 @@
 <div class="root" onswipe="handleSwipe">
-  <!-- Top Header: City + Developer Credit -->
-  <div class="header">
-    <div class="city-pill" onclick="goSehir">
-      <text class="city-text">{{ cityName }}</text>
+  <!-- 1. FULL-SCREEN 15m / 5m / KERAHAT ALERT OVERLAY -->
+  <div class="alert-screen" if="{{ alertActive }}" style="background-color: {{ alertBgColor }}; border-color: {{ alertBorderColor }};">
+    <div class="alert-badge" style="background-color: {{ alertBorderColor }};">
+      <text class="alert-badge-text">{{ alertBadge }}</text>
     </div>
-    <text class="credit-text">Hasan Ali Yücel</text>
-  </div>
-
-  <!-- Hero Card: Turns Deep Amber during Active Kerahat, Emerald otherwise -->
-  <div class="hero-card" if="{{ !isKerahat }}">
-    <text class="hero-label">{{ nextName }} Vaktine Kalan</text>
-    <text class="hero-timer">{{ remainingText }}</text>
-    <progress class="hero-progress" type="horizontal" percent="{{ progressPercent }}"></progress>
-    <div class="hero-meta-row">
-      <text class="hero-time-badge">{{ nextName }} • {{ nextTimeText }}</text>
-      <text class="hero-hijri">{{ hijriText }}</text>
+    <text class="alert-title">{{ alertTitle }}</text>
+    <text class="alert-timer">{{ alertTimerText }}</text>
+    <text class="alert-sub">{{ alertSubtitle }}</text>
+    <div class="alert-ok-btn" onclick="dismissAlert">
+      <text class="alert-ok-text">Tamam</text>
     </div>
   </div>
 
-  <div class="hero-card-kerahat" if="{{ isKerahat }}">
-    <div class="kerahat-badge">
-      <text class="kerahat-badge-text">KERAHAT VAKTİ</text>
+  <!-- 2. FULL-SCREEN COUNTDOWN MODE (Tap hero card to enter/exit!) -->
+  <div class="fs-screen" if="{{ showFullScreenView }}" style="background-color: {{ fsBgColor }};">
+    <div class="fs-top-row">
+      <text class="fs-city">{{ cityName }}</text>
+      <div class="fs-pill" onclick="toggleKeepAwake">
+        <text class="fs-pill-text">{{ keepScreenLabel }}</text>
+      </div>
     </div>
-    <text class="kerahat-title">{{ kerahatTitle }}</text>
-    <text class="kerahat-timer">{{ kerahatRemainingText }}</text>
-    <text class="kerahat-sub">Çıkışa kalan • {{ kerahatRange }}</text>
-    <text class="kerahat-next">Sıradaki: {{ nextName }} {{ nextTimeText }} ({{ remainingText }})</text>
+
+    <div class="fs-center" onclick="toggleFullScreen">
+      <div class="fs-warn-chip" if="{{ showWarnTag }}" style="background-color: {{ warnTagColor }};">
+        <text class="fs-warn-text">{{ warnTagText }}</text>
+      </div>
+      <text class="fs-label">{{ fsLabelText }}</text>
+      <text class="fs-big-timer">{{ fsTimerText }}</text>
+      <progress class="fs-progress" type="horizontal" percent="{{ progressPercent }}" if="{{ showFsProgress }}"></progress>
+      <text class="fs-sub">{{ fsSubText }}</text>
+    </div>
+
+    <div class="fs-bottom-row">
+      <div class="fs-exit-btn" onclick="toggleFullScreen">
+        <text class="fs-exit-text">Normal Görünüm</text>
+      </div>
+    </div>
   </div>
 
-  <!-- Compact Upcoming Strip (tap to view all 6 prayers) -->
-  <div class="mini-strip" onclick="goVakitler">
-    <div class="mini-cell">
-      <text class="mini-lbl">{{ preview1Name }}</text>
-      <text class="mini-val-gold">{{ preview1Time }}</text>
+  <!-- 3. NORMAL WATCH HOME VIEW -->
+  <div class="normal-wrap" if="{{ showNormalView }}">
+    <!-- Top Header: City + Full-Screen Button -->
+    <div class="header">
+      <div class="city-pill" onclick="goSehir">
+        <text class="city-text">{{ cityName }}</text>
+      </div>
+      <div class="fs-btn" onclick="toggleFullScreen">
+        <text class="fs-btn-text">Tam Ekran</text>
+      </div>
     </div>
-    <div class="mini-divider"></div>
-    <div class="mini-cell">
-      <text class="mini-lbl">{{ preview2Name }}</text>
-      <text class="mini-val">{{ preview2Time }}</text>
-    </div>
-    <div class="mini-divider"></div>
-    <div class="mini-cell">
-      <text class="mini-lbl">{{ preview3Name }}</text>
-      <text class="mini-val">{{ preview3Time }}</text>
-    </div>
-  </div>
 
-  <!-- Bottom 4-Tab Navigation Bar -->
-  <div class="nav-bar">
-    <div class="nav-btn-active">
-      <text class="nav-text-active">Sayaç</text>
+    <!-- Hero Card (Tap to enter Full-Screen!) -->
+    <div class="hero-card" if="{{ showNormalHero }}" onclick="toggleFullScreen" style="border-color: {{ heroBorderColor }};">
+      <div class="warn-banner" if="{{ showWarnTag }}" style="background-color: {{ warnTagColor }};">
+        <text class="warn-banner-text">{{ warnTagText }}</text>
+      </div>
+      <text class="hero-label">{{ nextName }} Vaktine Kalan</text>
+      <text class="hero-timer">{{ remainingText }}</text>
+      <progress class="hero-progress" type="horizontal" percent="{{ progressPercent }}"></progress>
+      <div class="hero-meta-row">
+        <text class="hero-time-badge">{{ nextName }} • {{ nextTimeText }}</text>
+        <text class="hero-hijri">{{ hijriText }} • Hasan Ali Yücel</text>
+      </div>
     </div>
-    <div class="nav-btn" onclick="goVakitler">
-      <text class="nav-text">Vakit</text>
+
+    <div class="hero-card-kerahat" if="{{ isKerahat }}" onclick="toggleFullScreen">
+      <div class="kerahat-badge">
+        <text class="kerahat-badge-text">KERAHAT VAKTİ</text>
+      </div>
+      <text class="kerahat-title">{{ kerahatTitle }}</text>
+      <text class="kerahat-timer">{{ kerahatRemainingText }}</text>
+      <text class="kerahat-sub">Çıkışa kalan • {{ kerahatRange }}</text>
+      <text class="kerahat-next">Sıradaki: {{ nextName }} {{ nextTimeText }} ({{ remainingText }})</text>
     </div>
-    <div class="nav-btn" onclick="goTesbih">
-      <text class="nav-text">Tesbih</text>
+
+    <!-- Compact Upcoming Strip (tap to view all 6 prayers) -->
+    <div class="mini-strip" onclick="goVakitler">
+      <div class="mini-cell">
+        <text class="mini-lbl">{{ preview1Name }}</text>
+        <text class="mini-val-gold">{{ preview1Time }}</text>
+      </div>
+      <div class="mini-divider"></div>
+      <div class="mini-cell">
+        <text class="mini-lbl">{{ preview2Name }}</text>
+        <text class="mini-val">{{ preview2Time }}</text>
+      </div>
+      <div class="mini-divider"></div>
+      <div class="mini-cell">
+        <text class="mini-lbl">{{ preview3Name }}</text>
+        <text class="mini-val">{{ preview3Time }}</text>
+      </div>
     </div>
-    <div class="nav-btn" onclick="goSehir">
-      <text class="nav-text">Şehir</text>
+
+    <!-- Bottom 4-Tab Navigation Bar -->
+    <div class="nav-bar">
+      <div class="nav-btn-active">
+        <text class="nav-text-active">Sayaç</text>
+      </div>
+      <div class="nav-btn" onclick="goVakitler">
+        <text class="nav-text">Vakit</text>
+      </div>
+      <div class="nav-btn" onclick="goTesbih">
+        <text class="nav-text">Tesbih</text>
+      </div>
+      <div class="nav-btn" onclick="goSehir">
+        <text class="nav-text">Şehir</text>
+      </div>
     </div>
   </div>
 </div>

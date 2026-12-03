@@ -28,6 +28,12 @@
         <text class="k-range">{{ $item.rangeText }}</text>
       </div>
     </list-item>
+
+    <list-item class="vakit-item">
+      <div class="test-btn" onclick="triggerAlertTest">
+        <text class="test-btn-text">Uyarı & Titreşim Testi</text>
+      </div>
+    </list-item>
   </list>
 
   <div class="nav-bar">

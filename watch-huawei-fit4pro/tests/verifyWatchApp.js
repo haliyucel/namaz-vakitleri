@@ -135,8 +135,37 @@ test('All HML and CSS files strictly conform to HarmonyOS Lite Wearable rules', 
 
     assert(!/<(span|button|table|svg|p)\b/i.test(hml), 'Forbidden HTML tag in ' + p + '.hml');
     assert(!/class="\{\{[^"]*\?/.test(hml), 'Ternary inside class attr forbidden in Lite Wearable: ' + p + '.hml');
+    assert(!/\{\{[^}]*\?[^}]*:/.test(hml), 'Avoid ternary inside HML mustache for JerryScript safety: ' + p + '.hml');
     assert(!/\b(gap|box-shadow|linear-gradient|grid-template)\s*:/i.test(css), 'Unsupported CSS property in ' + p + '.css');
   }
+});
+
+// 7. Watch 15m / 5m / Kerahat milestone alert detection & deduplication
+test('watchAlert triggers 15m, 5m, and Kerahat alerts once per milestone', () => {
+  const alertSrc = fs.readFileSync(path.join(JS_DEFAULT, 'common', 'watchAlert.js'), 'utf8')
+    .replace(/import\s+vibrator[^;]+;\s*/, 'var vibrator = { vibrate: function(){} };\n')
+    .replace(/import\s+brightness[^;]+;\s*/, 'var brightness = { setKeepScreenOn: function(){} };\n')
+    .replace(/export\s+default\s+/, 'module.exports = ');
+  const mod = { exports: {} };
+  new Function('module', 'exports', alertSrc)(mod, mod.exports);
+  const watchAlert = mod.exports;
+
+  const fired = {};
+  const st15 = { nextIndex: 2, isTomorrow: false, nextName: 'Öğle', nextTimeText: '13:00', remainingSec: 890, activeKerahat: null };
+  const m15 = watchAlert.detectAlertMilestone(st15, '2026-12-03', fired);
+  assert(m15 && m15.kind === 'WARN15' && m15.pulses === 2, '15m alert fires');
+  fired[m15.key] = true;
+  assert.strictEqual(watchAlert.detectAlertMilestone(st15, '2026-12-03', fired), null, '15m alert deduplicated');
+
+  const st5 = { nextIndex: 2, isTomorrow: false, nextName: 'Öğle', nextTimeText: '13:00', remainingSec: 295, activeKerahat: null };
+  const m5 = watchAlert.detectAlertMilestone(st5, '2026-12-03', fired);
+  assert(m5 && m5.kind === 'WARN5' && m5.pulses === 3, '5m alert fires with 3 pulses');
+  fired[m5.key] = true;
+  assert.strictEqual(watchAlert.detectAlertMilestone(st5, '2026-12-03', fired), null, '5m alert deduplicated');
+
+  const stK = { nextIndex: 2, isTomorrow: false, nextName: 'Öğle', nextTimeText: '13:00', remainingSec: 2400, activeKerahat: { key: 'OGLE', title: 'Öğle Kerahati', rangeText: '12:15 - 13:00' } };
+  const mK = watchAlert.detectAlertMilestone(stK, '2026-12-03', fired);
+  assert(mK && mK.kind === 'KERAHAT', 'Kerahat alert fires');
 });
 
 console.log('\nALL ' + passed + ' WATCH APP CHECKS PASSED!');

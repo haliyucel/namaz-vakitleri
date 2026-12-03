@@ -5,6 +5,208 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+}
+
+/* 1. FULL-SCREEN 15m / 5m / KERAHAT ALERT OVERLAY */
+.alert-screen {
+  width: 408px;
+  height: 480px;
+  background-color: #0A3527;
+  border-width: 4px;
+  border-color: #E5B95C;
+  border-radius: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 38px;
+  padding-bottom: 34px;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+.alert-badge {
+  height: 36px;
+  padding-left: 16px;
+  padding-right: 16px;
+  border-radius: 18px;
+  background-color: #E5B95C;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.alert-badge-text {
+  font-size: 18px;
+  color: #1A1200;
+}
+
+.alert-title {
+  font-size: 28px;
+  color: #FFFFFF;
+  text-align: center;
+}
+
+.alert-timer {
+  font-size: 72px;
+  color: #FFF0A8;
+  text-align: center;
+}
+
+.alert-sub {
+  font-size: 21px;
+  color: #DCECE6;
+  text-align: center;
+}
+
+.alert-ok-btn {
+  width: 240px;
+  height: 58px;
+  border-radius: 29px;
+  background-color: #E5B95C;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.alert-ok-text {
+  font-size: 24px;
+  color: #1A1200;
+}
+
+/* 2. FULL-SCREEN COUNTDOWN MODE */
+.fs-screen {
+  width: 408px;
+  height: 480px;
+  background-color: #061C15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 26px;
+  padding-bottom: 24px;
+  padding-left: 18px;
+  padding-right: 18px;
+}
+
+.fs-top-row {
+  width: 360px;
+  height: 40px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fs-city {
+  font-size: 22px;
+  color: #F6DF9E;
+}
+
+.fs-pill {
+  height: 36px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 18px;
+  background-color: #12362A;
+  border-width: 1px;
+  border-color: #2A7B5F;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fs-pill-text {
+  font-size: 17px;
+  color: #D7F0E7;
+}
+
+.fs-center {
+  width: 372px;
+  height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.fs-warn-chip {
+  height: 32px;
+  padding-left: 14px;
+  padding-right: 14px;
+  border-radius: 16px;
+  background-color: #C65D07;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.fs-warn-text {
+  font-size: 17px;
+  color: #FFFFFF;
+}
+
+.fs-label {
+  font-size: 25px;
+  color: #C4E6DA;
+  margin-bottom: 8px;
+}
+
+.fs-big-timer {
+  font-size: 74px;
+  color: #FFFFFF;
+  margin-bottom: 14px;
+}
+
+.fs-progress {
+  width: 332px;
+  height: 12px;
+  color: #E5B95C;
+  background-color: #1A4638;
+  margin-bottom: 16px;
+}
+
+.fs-sub {
+  font-size: 20px;
+  color: #F6DF9E;
+  text-align: center;
+}
+
+.fs-bottom-row {
+  width: 360px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fs-exit-btn {
+  width: 230px;
+  height: 46px;
+  border-radius: 23px;
+  background-color: #122820;
+  border-width: 1px;
+  border-color: #2B5949;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fs-exit-text {
+  font-size: 19px;
+  color: #DCECE6;
+}
+
+/* 3. NORMAL WATCH HOME VIEW */
+.normal-wrap {
+  width: 408px;
+  height: 480px;
+  background-color: #000000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: space-between;
   padding-top: 20px;
   padding-bottom: 18px;
@@ -38,9 +240,22 @@
   color: #F6DF9E;
 }
 
-.credit-text {
-  font-size: 16px;
-  color: #8BA89E;
+.fs-btn {
+  height: 36px;
+  padding-left: 14px;
+  padding-right: 14px;
+  border-radius: 18px;
+  background-color: #16241F;
+  border-width: 1px;
+  border-color: #366353;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fs-btn-text {
+  font-size: 17px;
+  color: #DCECE6;
 }
 
 .hero-card {
@@ -58,16 +273,33 @@
   padding-right: 16px;
 }
 
-.hero-label {
-  font-size: 22px;
-  color: #B8DDD0;
+.warn-banner {
+  height: 28px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 14px;
+  background-color: #C65D07;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   margin-bottom: 4px;
 }
 
-.hero-timer {
-  font-size: 56px;
+.warn-banner-text {
+  font-size: 16px;
   color: #FFFFFF;
-  margin-bottom: 10px;
+}
+
+.hero-label {
+  font-size: 21px;
+  color: #B8DDD0;
+  margin-bottom: 2px;
+}
+
+.hero-timer {
+  font-size: 54px;
+  color: #FFFFFF;
+  margin-bottom: 8px;
 }
 
 .hero-progress {
@@ -75,11 +307,11 @@
   height: 10px;
   color: #E5B95C;
   background-color: #194537;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .hero-meta-row {
-  width: 330px;
+  width: 334px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -87,13 +319,13 @@
 }
 
 .hero-time-badge {
-  font-size: 22px;
+  font-size: 21px;
   color: #F6DF9E;
   margin-bottom: 2px;
 }
 
 .hero-hijri {
-  font-size: 17px;
+  font-size: 15px;
   color: #9CC0B3;
 }
 
