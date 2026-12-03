@@ -208,17 +208,25 @@
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding-top: 20px;
-  padding-bottom: 18px;
+  padding-top: 16px;
+  padding-bottom: 14px;
 }
 
 .header {
   width: 368px;
-  height: 40px;
+  height: 38px;
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
+}
+
+.credit-bar {
+  width: 368px;
+  height: 22px;
+  font-size: 15px;
+  color: #C9B27A;
+  text-align: center;
 }
 
 .city-pill {
@@ -260,8 +268,8 @@
 
 .hero-card {
   width: 368px;
-  height: 222px;
-  border-radius: 26px;
+  height: 210px;
+  border-radius: 24px;
   background-color: #0B2A20;
   border-width: 2px;
   border-color: #156248;
@@ -331,8 +339,8 @@
 
 .hero-card-kerahat {
   width: 368px;
-  height: 222px;
-  border-radius: 26px;
+  height: 210px;
+  border-radius: 24px;
   background-color: #3B1805;
   border-width: 2px;
   border-color: #E07A20;

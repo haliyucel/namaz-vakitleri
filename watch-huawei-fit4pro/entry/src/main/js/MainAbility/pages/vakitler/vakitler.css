@@ -163,6 +163,20 @@
   color: #F6DF9E;
 }
 
+.footer-item {
+  width: 374px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.footer-credit {
+  font-size: 15px;
+  color: #9BB5AB;
+  text-align: center;
+}
+
 .nav-bar {
   width: 368px;
   height: 60px;

@@ -34,6 +34,10 @@
         <text class="test-btn-text">Uyarı & Titreşim Testi</text>
       </div>
     </list-item>
+
+    <list-item class="footer-item">
+      <text class="footer-credit">{{ creditLine }}</text>
+    </list-item>
   </list>
 
   <div class="nav-bar">

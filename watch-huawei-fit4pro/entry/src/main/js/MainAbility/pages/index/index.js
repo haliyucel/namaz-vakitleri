@@ -1,5 +1,6 @@
 import app from '@system.app';
 import router from '@system.router';
+import appInfo from '../../common/appInfo';
 import cities from '../../common/cities';
 import prayerEngine from '../../common/prayerEngine';
 import storageHelper from '../../common/storageHelper';
@@ -7,6 +8,7 @@ import watchAlert from '../../common/watchAlert';
 
 export default {
   data: {
+    creditLine: appInfo.CREDIT_LINE,
     testAlert: false,
     cityIndex: 0,
     cityName: 'İstanbul',

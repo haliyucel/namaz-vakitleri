@@ -1,10 +1,12 @@
 import router from '@system.router';
+import appInfo from '../../common/appInfo';
 import cities from '../../common/cities';
 import prayerEngine from '../../common/prayerEngine';
 import storageHelper from '../../common/storageHelper';
 
 export default {
   data: {
+    creditLine: appInfo.CREDIT_LINE,
     cityIndex: 0,
     cityName: 'İstanbul',
     hijriText: '',

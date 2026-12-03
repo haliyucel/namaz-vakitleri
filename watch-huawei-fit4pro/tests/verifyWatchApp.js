@@ -25,6 +25,7 @@ function loadWatchModule(relPath) {
 
 const prayerEngine = loadWatchModule('common/prayerEngine.js');
 const cities = loadWatchModule('common/cities.js');
+const appInfo = loadWatchModule('common/appInfo.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -106,6 +107,8 @@ test('config.json, strings, all 4 pages, and PNG icons are valid for Lite Wearab
 
   assert(cfg.module.deviceType.includes('liteWearable'), 'Must target liteWearable');
   assert.strictEqual(cfg.module.js[0].window.designWidth, 408, 'Watch Fit 4 Pro designWidth=408');
+  assert.strictEqual(cfg.app.version.name, appInfo.VERSION_NAME, 'config.json version must match appInfo.VERSION_NAME');
+  assert(appInfo.CREDIT_LINE.includes('Hasan Ali Yücel') && appInfo.CREDIT_LINE.includes(appInfo.VERSION_NAME));
   assert(strNames.has('MainAbility_label') && strNames.has('MainAbility_desc') && strNames.has('reason_vibrate'));
 
   const pages = cfg.module.js[0].pages;

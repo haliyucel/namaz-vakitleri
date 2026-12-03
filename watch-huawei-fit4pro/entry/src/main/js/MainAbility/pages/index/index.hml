@@ -50,6 +50,9 @@
       </div>
     </div>
 
+    <!-- Unmistakable Developer + Version Line -->
+    <text class="credit-bar">{{ creditLine }}</text>
+
     <!-- Hero Card (Tap to enter Full-Screen!) -->
     <div class="hero-card" if="{{ showNormalHero }}" onclick="toggleFullScreen" style="border-color: {{ heroBorderColor }};">
       <div class="warn-banner" if="{{ showWarnTag }}" style="background-color: {{ warnTagColor }};">
@@ -60,7 +63,7 @@
       <progress class="hero-progress" type="horizontal" percent="{{ progressPercent }}"></progress>
       <div class="hero-meta-row">
         <text class="hero-time-badge">{{ nextName }} • {{ nextTimeText }}</text>
-        <text class="hero-hijri">{{ hijriText }} • Hasan Ali Yücel</text>
+        <text class="hero-hijri">{{ hijriText }}</text>
       </div>
     </div>
 
