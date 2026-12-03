@@ -4,7 +4,7 @@
     <text class="header-sub">{{ headerSub }}</text>
   </div>
 
-  <!-- Circular Watch Compass Dial (Pure <stack> + positioned elements for 100% LiteOS reliability) -->
+  <!-- Circular Watch Compass Dial -->
   <stack class="compass-stack">
     <div class="compass-ring" style="border-color: {{ ringColor }};"></div>
     <div class="top-pointer" style="background-color: {{ ringColor }};"></div>
@@ -14,7 +14,12 @@
       <text class="north-txt">K</text>
     </div>
 
-    <!-- Glowing Pointer Ray Dots Toward Kaaba -->
+    <!-- Daytime Sun (G) Reference Indicator -->
+    <div class="sun-dot" if="{{ showSunDot }}" style="left: {{ sunX }}; top: {{ sunY }};">
+      <text class="sun-txt">G</text>
+    </div>
+
+    <!-- Pointer Ray Dots Toward Kaaba -->
     <div class="ray-dot-1" style="left: {{ dot1X }}; top: {{ dot1Y }}; background-color: {{ orbColor }};"></div>
     <div class="ray-dot-2" style="left: {{ dot2X }}; top: {{ dot2Y }}; background-color: {{ orbColor }};"></div>
     <div class="ray-dot-3" style="left: {{ dot3X }}; top: {{ dot3Y }}; background-color: {{ orbColor }};"></div>
@@ -24,15 +29,27 @@
       <div class="kaaba-box"></div>
     </div>
 
-    <!-- Center Turn Guidance Pill -->
+    <!-- Center Guidance Pill -->
     <div class="center-pill" style="border-color: {{ ringColor }};">
       <text class="center-turn" style="color: {{ turnColor }};">{{ turnText }}</text>
       <text class="center-deg">Kıble {{ qiblaDegText }}</text>
     </div>
   </stack>
 
-  <div class="info-row">
+  <!-- Live Sensor Status + Manual/Retry Controls -->
+  <div class="ctrl-wrap">
     <text class="info-text">{{ sensorInfoText }}</text>
+    <div class="ctrl-row" if="{{ showManualControls }}">
+      <div class="ctrl-btn" onclick="stepHeadingLeft">
+        <text class="ctrl-txt">-15°</text>
+      </div>
+      <div class="ctrl-btn-mid" onclick="retryCompass">
+        <text class="ctrl-txt-mid">Sensör Dene</text>
+      </div>
+      <div class="ctrl-btn" onclick="stepHeadingRight">
+        <text class="ctrl-txt">+15°</text>
+      </div>
+    </div>
   </div>
 
   <div class="nav-bar">

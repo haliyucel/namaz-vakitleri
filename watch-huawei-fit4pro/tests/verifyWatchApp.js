@@ -119,9 +119,15 @@ test('Qibla bearing, Kaaba distance, and watch compass dial math are accurate', 
   assert(aligned.turnText.includes('KIBLE TAMAM'));
   assert(aligned.qiblaX.endsWith('px') && aligned.qiblaY.endsWith('px'));
 
-  const turnRight = qiblaEngine.computeDialState(100, 152, 224);
+  const turnRight = qiblaEngine.computeDialState(100, 152, 214, 210);
   assert.strictEqual(turnRight.isAligned, false);
   assert(turnRight.turnText.includes('SAĞA'));
+  assert(turnRight.sunX.endsWith('px') && turnRight.sunY.endsWith('px'));
+
+  // Solar noon in Istanbul (~10:00 UTC) -> Sun is roughly due South (~170-190 deg)
+  const solNoon = qiblaEngine.solarPosition(new Date(Date.UTC(2026, 5, 21, 10, 5, 0)), 41.0193, 28.9479);
+  assert.strictEqual(solNoon.isDaylight, true);
+  assert(solNoon.azimuthDeg > 165 && solNoon.azimuthDeg < 195, 'Istanbul solar noon azimuth: ' + solNoon.azimuthDeg);
 });
 
 // 6. Guide data completeness

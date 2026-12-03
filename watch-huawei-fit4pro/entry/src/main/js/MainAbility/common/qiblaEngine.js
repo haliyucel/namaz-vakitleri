@@ -1,5 +1,5 @@
 /**
- * Pure ES5 / JerryScript-safe Qibla bearing, Kaaba distance, and <stack> compass dial math.
+ * Pure ES5 / JerryScript-safe Qibla bearing, Kaaba distance, solar azimuth, and <stack> compass dial math.
  * Identical spherical trigonometry to Android QiblaCalculator.kt.
  */
 
@@ -57,6 +57,46 @@ function cardinalDirectionTr(bearingDeg) {
   return dirs[idx];
 }
 
+/**
+ * Computes current solar azimuth (0..360 clockwise from North) and altitude (deg)
+ * for Sun-assisted Qibla alignment when magnetometer is unavailable.
+ */
+function solarPosition(dateObj, latitude, longitude) {
+  var jd = dateObj.getTime() / 86400000.0 + 2440587.5;
+  var d = jd - 2451545.0;
+  var g = toRad(norm360(357.529 + 0.98560028 * d));
+  var q = norm360(280.459 + 0.98564736 * d);
+  var l = toRad(norm360(q + 1.915 * Math.sin(g) + 0.020 * Math.sin(2.0 * g)));
+  var e = toRad(23.439 - 0.00000036 * d);
+
+  var decl = Math.asin(Math.sin(e) * Math.sin(l));
+  var ra = norm360(toDeg(Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l))));
+  var gmst = norm360(280.46061837 + 360.98564736629 * d);
+  var haDeg = norm360(gmst + longitude - ra);
+  if (haDeg > 180.0) {
+    haDeg -= 360.0;
+  }
+  var ha = toRad(haDeg);
+  var lat = toRad(latitude);
+
+  var sinAlt = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(ha);
+  if (sinAlt > 1.0) {
+    sinAlt = 1.0;
+  } else if (sinAlt < -1.0) {
+    sinAlt = -1.0;
+  }
+  var altitudeDeg = toDeg(Math.asin(sinAlt));
+  var azY = -Math.sin(ha) * Math.cos(decl);
+  var azX = Math.sin(decl) * Math.cos(lat) - Math.cos(decl) * Math.sin(lat) * Math.cos(ha);
+  var azimuthDeg = norm360(toDeg(Math.atan2(azY, azX)));
+
+  return {
+    azimuthDeg: azimuthDeg,
+    altitudeDeg: altitudeDeg,
+    isDaylight: altitudeDeg > 0.0
+  };
+}
+
 function pointOnCircle(cx, cy, radius, angleDeg, halfW, halfH) {
   var rad = toRad(angleDeg);
   var x = Math.round(cx + radius * Math.sin(rad) - halfW);
@@ -65,26 +105,31 @@ function pointOnCircle(cx, cy, radius, angleDeg, halfW, halfH) {
 }
 
 /**
- * Computes <stack> pixel coordinates for the circular 224x224 watch compass dial.
+ * Computes <stack> pixel coordinates for the circular watch compass dial.
  * angleDeg = 0 is top (12 o'clock), clockwise positive.
  */
-function computeDialState(headingDeg, qiblaBearingDeg, dialSize) {
-  var size = dialSize || 224;
+function computeDialState(headingDeg, qiblaBearingDeg, dialSize, sunAzimuthDeg) {
+  var size = dialSize || 214;
   var cx = size / 2;
   var cy = size / 2;
   var diff = signedAngleDifference(headingDeg, qiblaBearingDeg);
   var absDiff = Math.abs(diff);
   var isAligned = (absDiff <= 8.0);
 
-  // Relative angles on watch face (0 = top of watch)
   var qiblaRel = diff;
   var northRel = -headingDeg;
 
-  var qiblaOrb = pointOnCircle(cx, cy, 86, qiblaRel, 16, 16);
-  var northBadge = pointOnCircle(cx, cy, 88, northRel, 12, 12);
-  var dot1 = pointOnCircle(cx, cy, 32, qiblaRel, 4, 4);
-  var dot2 = pointOnCircle(cx, cy, 52, qiblaRel, 5, 5);
-  var dot3 = pointOnCircle(cx, cy, 70, qiblaRel, 6, 6);
+  var qiblaOrb = pointOnCircle(cx, cy, 82, qiblaRel, 16, 16);
+  var northBadge = pointOnCircle(cx, cy, 84, northRel, 12, 12);
+  var dot1 = pointOnCircle(cx, cy, 30, qiblaRel, 4, 4);
+  var dot2 = pointOnCircle(cx, cy, 48, qiblaRel, 5, 5);
+  var dot3 = pointOnCircle(cx, cy, 66, qiblaRel, 6, 6);
+
+  var sunPt = { x: '0px', y: '0px' };
+  if (typeof sunAzimuthDeg === 'number' && !isNaN(sunAzimuthDeg)) {
+    var sunRel = signedAngleDifference(headingDeg, sunAzimuthDeg);
+    sunPt = pointOnCircle(cx, cy, 84, sunRel, 11, 11);
+  }
 
   var turnText;
   if (isAligned) {
@@ -106,6 +151,8 @@ function computeDialState(headingDeg, qiblaBearingDeg, dialSize) {
     qiblaY: qiblaOrb.y,
     northX: northBadge.x,
     northY: northBadge.y,
+    sunX: sunPt.x,
+    sunY: sunPt.y,
     dot1X: dot1.x,
     dot1Y: dot1.y,
     dot2X: dot2.x,
@@ -122,5 +169,6 @@ export default {
   distanceKm: distanceKm,
   signedAngleDifference: signedAngleDifference,
   cardinalDirectionTr: cardinalDirectionTr,
+  solarPosition: solarPosition,
   computeDialState: computeDialState
 };
