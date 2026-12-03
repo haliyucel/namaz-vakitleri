@@ -1,11 +1,26 @@
 package com.namazvakti.app.alarm
 
+import com.namazvakti.app.model.AppSettings
+import com.namazvakti.app.model.PrayerType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CountdownTimingTest {
+
+    @Test
+    fun distinctWarningIdsPreventOneUiSoundThrottling() {
+        for (prayer in PrayerType.entries) {
+            assertNotEquals(
+                CountdownNotificationHelper.prayerWarn15Id(prayer),
+                CountdownNotificationHelper.prayerWarn5Id(prayer)
+            )
+        }
+        assertTrue(AppSettings().fullScreenWarningEnabled)
+    }
 
     @Test
     fun computesFifteenMinutePrayerCountdown() {

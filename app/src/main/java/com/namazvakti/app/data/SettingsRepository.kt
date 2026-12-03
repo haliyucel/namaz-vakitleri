@@ -71,6 +71,7 @@ class SettingsRepository(context: Context) {
             ),
             warn15MinEnabled = prefs.getBoolean(KEY_WARN_15, true),
             warn5MinEnabled = prefs.getBoolean(KEY_WARN_5, true),
+            fullScreenWarningEnabled = prefs.getBoolean(KEY_FULL_SCREEN_WARNING, true),
             kerahatAlertEnabled = prefs.getBoolean(KEY_KERAHAT_ALERT, true),
             fridayReminderEnabled = prefs.getBoolean(KEY_FRIDAY_REMINDER, true),
             fridayReminderMinutesBefore = prefs.getInt(KEY_FRIDAY_MINUTES, 60).coerceIn(15, 180),
@@ -99,6 +100,7 @@ class SettingsRepository(context: Context) {
             .putString(KEY_CALC_METHOD, s.calculationMethod.name)
             .putBoolean(KEY_WARN_15, s.warn15MinEnabled)
             .putBoolean(KEY_WARN_5, s.warn5MinEnabled)
+            .putBoolean(KEY_FULL_SCREEN_WARNING, s.fullScreenWarningEnabled)
             .putBoolean(KEY_KERAHAT_ALERT, s.kerahatAlertEnabled)
             .putBoolean(KEY_FRIDAY_REMINDER, s.fridayReminderEnabled)
             .putInt(KEY_FRIDAY_MINUTES, s.fridayReminderMinutesBefore)
@@ -141,6 +143,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_CALC_METHOD = "calc_method"
         private const val KEY_WARN_15 = "warn_15"
         private const val KEY_WARN_5 = "warn_5"
+        private const val KEY_FULL_SCREEN_WARNING = "full_screen_warning"
         private const val KEY_KERAHAT_ALERT = "kerahat_alert"
         private const val KEY_FRIDAY_REMINDER = "friday_reminder"
         private const val KEY_FRIDAY_MINUTES = "friday_minutes"

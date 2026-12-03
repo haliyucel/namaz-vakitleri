@@ -21,6 +21,7 @@ object PrayerAlarmScheduler {
     private const val REQ_RESTORE_SOUND = 9901
     private const val REQ_DAILY_RESCHEDULE = 9902
     private const val REQ_TEST_SILENT = 9903
+    private const val REQ_TEST_WARNING = 9904
     private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
 
     fun canScheduleExactAlarms(context: Context): Boolean {
@@ -70,7 +71,7 @@ object PrayerAlarmScheduler {
 
                 val alertEnabled = prayer in settings.alertEnabledPrayers
 
-                // 1. 15-minute first warning (notification-only -> lighter exact alarm, live countdown to prayer)
+                // 1. 15-minute first warning (AlarmClock prevents Samsung OneUI / Android 17 Doze deferral!)
                 if (settings.warn15MinEnabled && alertEnabled) {
                     val trigger15 = prayerMillis - 15L * 60_000L
                     if (trigger15 > nowMillis + 2_000L) {
@@ -83,12 +84,12 @@ object PrayerAlarmScheduler {
                             prayerTimeText = timeStr,
                             triggerAtMillis = trigger15,
                             targetTimeMillis = prayerMillis,
-                            useAlarmClock = false
+                            useAlarmClock = true
                         )
                     }
                 }
 
-                // 2. 5-minute second warning (notification-only -> lighter exact alarm, live countdown to prayer)
+                // 2. 5-minute second warning (AlarmClock prevents Samsung OneUI / Android 17 Doze deferral!)
                 if (settings.warn5MinEnabled && alertEnabled) {
                     val trigger5 = prayerMillis - 5L * 60_000L
                     if (trigger5 > nowMillis + 2_000L) {
@@ -101,12 +102,12 @@ object PrayerAlarmScheduler {
                             prayerTimeText = timeStr,
                             triggerAtMillis = trigger5,
                             targetTimeMillis = prayerMillis,
-                            useAlarmClock = false
+                            useAlarmClock = true
                         )
                     }
                 }
 
-                // 3. Prayer time arrival (Adhan + Auto-Silent FGS -> AlarmClock for Android 17 reliability)
+                // 3. Prayer time arrival (AlarmClock guarantees exact delivery & Android 17 FGS reliability)
                 val needsFgs =
                     (settings.adhanEnabled && prayer.hasAdhan && prayer in settings.adhanEnabledPrayers) ||
                         (settings.autoSilentEnabled && prayer in settings.autoSilentPrayers)
@@ -122,12 +123,12 @@ object PrayerAlarmScheduler {
                         prayerTimeText = timeStr,
                         triggerAtMillis = prayerMillis,
                         targetTimeMillis = prayerMillis,
-                        useAlarmClock = needsFgs
+                        useAlarmClock = true
                     )
                 }
             }
 
-            // 4. Kerahat start & end alarms (live countdown until Kerahat ends + clean widget/notif exit)
+            // 4. Kerahat start & end alarms (AlarmClock for start alert; lighter exact alarm for silent exit)
             for (window in KerahatCalculator.calculateWindows(prayerDay)) {
                 val startMillis = window.startZdt.toInstant().toEpochMilli()
                 val endMillis = window.endZdt.toInstant().toEpochMilli()
@@ -148,7 +149,7 @@ object PrayerAlarmScheduler {
                         intent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
-                    setAlarmCompat(appCtx, am, startMillis, pi, useAlarmClock = false)
+                    setAlarmCompat(appCtx, am, startMillis, pi, useAlarmClock = true)
                 }
 
                 // Schedule end alarm to clear Kerahat countdown & switch widget back (essential for Sabah İşrak!)
@@ -167,7 +168,7 @@ object PrayerAlarmScheduler {
                 }
             }
 
-            // 5. Friday prayer (Cuma Namazı) reminder (notification-only -> live countdown until Öğle)
+            // 5. Friday prayer (Cuma Namazı) reminder (AlarmClock for exact wake + live countdown)
             if (settings.fridayReminderEnabled && targetDate.dayOfWeek == DayOfWeek.FRIDAY) {
                 val ogleZdt = prayerDay.zonedDateTime(PrayerType.OGLE)
                 val ogleMillis = ogleZdt.toInstant().toEpochMilli()
@@ -186,7 +187,7 @@ object PrayerAlarmScheduler {
                         intent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
-                    setAlarmCompat(appCtx, am, triggerFriday, pi, useAlarmClock = false)
+                    setAlarmCompat(appCtx, am, triggerFriday, pi, useAlarmClock = true)
                 }
             }
         }
@@ -218,6 +219,26 @@ object PrayerAlarmScheduler {
             Intent(appCtx, PrayerAlarmReceiver::class.java).apply {
                 action = PrayerAlarmReceiver.ACTION_TEST_ENTER_SILENT
                 putExtra(PrayerAlarmReceiver.EXTRA_TEST_DURATION_SECONDS, silentDurationSeconds)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        setAlarmCompat(appCtx, am, triggerAt, pi, useAlarmClock = true)
+    }
+
+    fun scheduleWarningTest(
+        context: Context,
+        delaySeconds: Long = 3L,
+        isKerahat: Boolean = false
+    ) {
+        val appCtx = context.applicationContext
+        val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val triggerAt = System.currentTimeMillis() + delaySeconds * 1000L
+        val pi = PendingIntent.getBroadcast(
+            appCtx,
+            REQ_TEST_WARNING + if (isKerahat) 1 else 0,
+            Intent(appCtx, PrayerAlarmReceiver::class.java).apply {
+                action = PrayerAlarmReceiver.ACTION_TEST_WARNING
+                putExtra(PrayerAlarmReceiver.EXTRA_TEST_IS_KERAHAT, isKerahat)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

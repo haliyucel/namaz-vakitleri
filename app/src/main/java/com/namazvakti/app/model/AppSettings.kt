@@ -7,6 +7,7 @@ data class AppSettings(
     val calculationMethod: CalculationMethod = CalculationMethod.DIYANET,
     val warn15MinEnabled: Boolean = true,
     val warn5MinEnabled: Boolean = true,
+    val fullScreenWarningEnabled: Boolean = true,
     val kerahatAlertEnabled: Boolean = true,
     val fridayReminderEnabled: Boolean = true,
     val fridayReminderMinutesBefore: Int = 60,

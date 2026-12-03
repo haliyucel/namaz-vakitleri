@@ -74,11 +74,13 @@ private sealed interface SilentEditTarget {
 fun SettingsScreen(
     settings: AppSettings,
     hasDndPermission: Boolean,
+    hasFullScreenPermission: Boolean,
     currentlyPlayingAdhan: PrayerType?,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onPreviewAdhan: (PrayerType) -> Unit,
     onStopAdhan: () -> Unit,
     onOpenDndSettings: () -> Unit,
+    onOpenFullScreenSettings: () -> Unit,
     onTestWarningNotification: () -> Unit,
     onTestKerahatNotification: () -> Unit,
     onTestAutoSilent15Sec: () -> Unit,
@@ -114,6 +116,44 @@ fun SettingsScreen(
                         onUpdateSettings { it.copy(warn5MinEnabled = enabled) }
                     }
                 )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                SwitchRow(
+                    title = "Tam ekran uyarı (15 dk / 5 dk)",
+                    subtitle = "Ekran kapalı/kilitliyken tam ekran canlı sayaç açar; ekran açıkken üst bildirim + Tam Ekran butonu gösterir",
+                    checked = settings.fullScreenWarningEnabled,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings { it.copy(fullScreenWarningEnabled = enabled) }
+                    }
+                )
+                if (settings.fullScreenWarningEnabled && !hasFullScreenPermission) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = AmberWarn,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Kilit ekranında tam ekran açılması için tam ekran bildirim izni verin",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        FilledTonalButton(onClick = onOpenFullScreenSettings) {
+                            Text("İzin Ver")
+                        }
+                    }
+                }
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 SwitchRow(
                     title = "Kerahat vakti girdiğinde uyar",

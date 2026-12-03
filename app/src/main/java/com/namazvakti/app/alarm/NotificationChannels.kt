@@ -1,27 +1,33 @@
 package com.namazvakti.app.alarm
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ContentResolver
 import android.content.Context
 import android.media.AudioAttributes
 import android.net.Uri
-import com.namazvakti.app.R
 
 object NotificationChannels {
-    private const val LEGACY_CHANNEL_WARNINGS = "prayer_warnings"
-    const val CHANNEL_WARNINGS = "prayer_warnings_v2"
+    private const val LEGACY_CHANNEL_WARNINGS_V1 = "prayer_warnings"
+    private const val LEGACY_CHANNEL_WARNINGS_V2 = "prayer_warnings_v2"
+    const val CHANNEL_WARNINGS = "prayer_warnings_v3"
     const val CHANNEL_ADHAN = "adhan_playback"
     const val CHANNEL_AUTO_SILENT = "auto_silent_status"
 
+    /**
+     * Always use resource NAME (never integer R.raw.* ID) so cached Android NotificationChannel
+     * sound URIs never break across APK upgrades when resource IDs shift.
+     */
     fun warningSoundUri(context: Context): Uri =
-        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${R.raw.uyari_tonu}")
+        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/uyari_tonu")
 
     fun createAll(context: Context) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
-        // Remove legacy channel so upgraded installs pick up the new bundled custom chime
-        runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_WARNINGS) }
+        // Delete older channels so upgraded installs immediately pick up stable sound URI + vibration
+        runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_WARNINGS_V1) }
+        runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_WARNINGS_V2) }
 
         val warningSound = warningSoundUri(context)
         val warningAttrs = AudioAttributes.Builder()
@@ -34,10 +40,12 @@ object NotificationChannels {
             "Ezan ve Kerahat Uyarıları",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Ezan öncesi (15 dk / 5 dk), Cuma ve kerahat vakti uyarıları ile canlı geri sayım bildirimleri"
+            description = "15 dk / 5 dk ezan uyarıları, Cuma hatırlatıcısı, kerahat vakti ve tam ekran geri sayım"
             enableVibration(true)
-            vibrationPattern = longArrayOf(0, 280, 140, 280)
+            vibrationPattern = longArrayOf(0, 350, 160, 350, 160, 450)
+            enableLights(true)
             setSound(warningSound, warningAttrs)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setBypassDnd(true)
         }
 
@@ -49,6 +57,7 @@ object NotificationChannels {
             description = "Vakit girdiğinde okunan ezan ve durdurma kontrolü"
             setSound(null, null)
             enableVibration(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setBypassDnd(true)
         }
 

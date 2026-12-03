@@ -50,7 +50,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.namazvakti.app.alarm.AutoSilentManager
 import com.namazvakti.app.alarm.CountdownNotificationHelper
-import com.namazvakti.app.alarm.CountdownNotificationStyle
 import com.namazvakti.app.alarm.PrayerAlarmScheduler
 import com.namazvakti.app.data.GpsDetectionResult
 import com.namazvakti.app.model.AppSettings
@@ -165,7 +164,8 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
         return PermissionSummary(
             hasNotification = hasNotif,
             hasExactAlarm = PrayerAlarmScheduler.canScheduleExactAlarms(activity),
-            hasDndPolicy = AutoSilentManager.hasSilentModePermission(activity)
+            hasDndPolicy = AutoSilentManager.hasSilentModePermission(activity),
+            hasFullScreenIntent = CountdownNotificationHelper.canUseFullScreenIntent(activity)
         )
     }
 
@@ -333,22 +333,31 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
         }
     }
 
+    fun openFullScreenSettings() {
+        runCatching {
+            activity.startActivity(CountdownNotificationHelper.createFullScreenPermissionIntent(activity))
+        }.onFailure {
+            runCatching {
+                activity.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName)
+                    }
+                )
+            }
+        }
+    }
+
     fun sendTestWarningNotification() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !permissions.hasNotification) {
             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
-        val targetMillis = System.currentTimeMillis() + 15L * 60_000L
-        CountdownNotificationHelper.postCountdownNotification(
-            context = activity,
-            id = CountdownNotificationHelper.TEST_PRAYER_COUNTDOWN_ID,
-            title = "Test • Ezan Vaktine Kalan",
-            subtitle = "15 dk uyarısı • Bildirimde canlı geri sayım",
-            detail = "Özel uyarı tonu ve ezan vaktine kadar canlı geri sayım bildirimi sorunsuz çalışıyor.",
-            targetWallMillis = targetMillis,
-            style = CountdownNotificationStyle.PRAYER
-        )
-        Toast.makeText(activity, "Ezan geri sayım testi gönderildi.", Toast.LENGTH_SHORT).show()
+        PrayerAlarmScheduler.scheduleWarningTest(activity, delaySeconds = 3L, isKerahat = false)
+        Toast.makeText(
+            activity,
+            "3 sn sonra sesli/titreşimli uyarı gelecek (ekranı kilitleyip tam ekranı da test edebilirsiniz).",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     fun sendTestKerahatNotification() {
@@ -356,17 +365,12 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             return
         }
-        val targetMillis = System.currentTimeMillis() + 45L * 60_000L
-        CountdownNotificationHelper.postCountdownNotification(
-            context = activity,
-            id = CountdownNotificationHelper.TEST_KERAHAT_COUNTDOWN_ID,
-            title = "Test • Kerahat Çıkmasına Kalan",
-            subtitle = "45 dk kerahat süresi • Çıkana kadar geri sayar",
-            detail = "Kerahat vakti başladığında bildirim ekranında çıkana kadar canlı geri sayım gösterilir.",
-            targetWallMillis = targetMillis,
-            style = CountdownNotificationStyle.KERAHAT
-        )
-        Toast.makeText(activity, "Kerahat geri sayım testi gönderildi.", Toast.LENGTH_SHORT).show()
+        PrayerAlarmScheduler.scheduleWarningTest(activity, delaySeconds = 3L, isKerahat = true)
+        Toast.makeText(
+            activity,
+            "3 sn sonra Kerahat uyarısı ve geri sayım bildirimi gelecek.",
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     fun testAutoSilent15Sec() {
@@ -440,7 +444,8 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                         }
                     },
                     onOpenExactAlarmSettings = { openExactAlarmSettings() },
-                    onOpenDndSettings = { openDndSettings() }
+                    onOpenDndSettings = { openDndSettings() },
+                    onOpenFullScreenSettings = { openFullScreenSettings() }
                 )
 
                 AppTab.LOCATION -> LocationScreen(
@@ -464,6 +469,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                 AppTab.SETTINGS -> SettingsScreen(
                     settings = settings,
                     hasDndPermission = permissions.hasDndPolicy,
+                    hasFullScreenPermission = permissions.hasFullScreenIntent,
                     currentlyPlayingAdhan = playingAdhan,
                     onUpdateSettings = { updateAndReschedule(it) },
                     onPreviewAdhan = { prayer ->
@@ -471,6 +477,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                     },
                     onStopAdhan = { AdhanPlaybackService.stop(activity) },
                     onOpenDndSettings = { openDndSettings() },
+                    onOpenFullScreenSettings = { openFullScreenSettings() },
                     onTestWarningNotification = { sendTestWarningNotification() },
                     onTestKerahatNotification = { sendTestKerahatNotification() },
                     onTestAutoSilent15Sec = { testAutoSilent15Sec() },

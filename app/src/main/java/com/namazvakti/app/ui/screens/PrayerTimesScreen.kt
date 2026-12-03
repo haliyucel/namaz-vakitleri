@@ -84,7 +84,8 @@ import java.util.Locale
 data class PermissionSummary(
     val hasNotification: Boolean,
     val hasExactAlarm: Boolean,
-    val hasDndPolicy: Boolean
+    val hasDndPolicy: Boolean,
+    val hasFullScreenIntent: Boolean = true
 )
 
 @Composable
@@ -105,7 +106,8 @@ fun PrayerTimesScreen(
     onManualRestoreSound: () -> Unit,
     onRequestNotificationPerm: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
-    onOpenDndSettings: () -> Unit
+    onOpenDndSettings: () -> Unit,
+    onOpenFullScreenSettings: () -> Unit
 ) {
     var showTomorrow by remember { mutableStateOf(false) }
 
@@ -358,7 +360,8 @@ fun PrayerTimesScreen(
         val needsNotif = !permissions.hasNotification
         val needsExact = !permissions.hasExactAlarm
         val needsDnd = settings.autoSilentEnabled && !permissions.hasDndPolicy
-        if (needsNotif || needsExact || needsDnd) {
+        val needsFullScreen = settings.fullScreenWarningEnabled && !permissions.hasFullScreenIntent
+        if (needsNotif || needsExact || needsDnd || needsFullScreen) {
             item {
                 Card(
                     colors = CardDefaults.cardColors(
@@ -392,6 +395,13 @@ fun PrayerTimesScreen(
                                 text = "15 dk ve 5 dk uyarıları için bildirim izni",
                                 buttonLabel = "İzin Ver",
                                 onClick = onRequestNotificationPerm
+                            )
+                        }
+                        if (needsFullScreen) {
+                            PermissionActionRow(
+                                text = "15 dk / 5 dk kilit ekranı tam ekran uyarısı için izin",
+                                buttonLabel = "Ayarları Aç",
+                                onClick = onOpenFullScreenSettings
                             )
                         }
                         if (needsDnd) {
