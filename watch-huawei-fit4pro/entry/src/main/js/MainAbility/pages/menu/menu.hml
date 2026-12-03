@@ -11,7 +11,7 @@
           <text class="menu-title">Tesbih / Zikirmatik</text>
           <text class="menu-sub">33 / 99 titreşimli zikir sayacı</text>
         </div>
-        <text class="menu-arrow">›</text>
+        <text class="menu-arrow">&gt;</text>
       </div>
     </list-item>
 
@@ -21,7 +21,7 @@
           <text class="menu-title">Kaza Namazı & Oruç</text>
           <text class="menu-sub">{{ kazaSummary }}</text>
         </div>
-        <text class="menu-arrow">›</text>
+        <text class="menu-arrow">&gt;</text>
       </div>
     </list-item>
 
@@ -31,7 +31,7 @@
           <text class="menu-title">Dini Rehber (Fıkıh)</text>
           <text class="menu-sub">Abdest, Namaz, Kerahat, Oruç</text>
         </div>
-        <text class="menu-arrow">›</text>
+        <text class="menu-arrow">&gt;</text>
       </div>
     </list-item>
 
@@ -41,7 +41,7 @@
           <text class="menu-title">Konum & GPS</text>
           <text class="menu-sub">{{ locSummary }}</text>
         </div>
-        <text class="menu-arrow">›</text>
+        <text class="menu-arrow">&gt;</text>
       </div>
     </list-item>
 
@@ -51,7 +51,7 @@
           <text class="menu-title">Ayarlar & Uyarılar</text>
           <text class="menu-sub">{{ settingsSummary }}</text>
         </div>
-        <text class="menu-arrow">›</text>
+        <text class="menu-arrow">&gt;</text>
       </div>
     </list-item>
   </list>

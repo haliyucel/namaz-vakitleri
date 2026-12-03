@@ -58,6 +58,8 @@
 }
 
 .row-left {
+  width: 230px;
+  height: 44px;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -120,6 +122,7 @@
 
 .k-top-row {
   width: 332px;
+  height: 28px;
   display: flex;
   flex-direction: row;
   align-items: center;

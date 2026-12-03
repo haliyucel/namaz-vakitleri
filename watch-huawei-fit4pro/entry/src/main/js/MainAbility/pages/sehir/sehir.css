@@ -32,7 +32,6 @@
 .city-list {
   width: 374px;
   height: 320px;
-  flex-direction: column;
 }
 
 .gps-item {
@@ -59,11 +58,16 @@
 }
 
 .gps-title {
+  width: 336px;
+  height: 28px;
   font-size: 21px;
   color: #FFFFFF;
+  text-align: center;
 }
 
 .gps-sub {
+  width: 336px;
+  height: 22px;
   font-size: 15px;
   color: #B4E6D3;
   text-align: center;

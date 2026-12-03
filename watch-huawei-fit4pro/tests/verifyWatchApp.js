@@ -181,6 +181,18 @@ test('All 9 pages strictly conform to HarmonyOS Lite Wearable HML/CSS/ES5 rules'
     assert(!/\b(gap|box-shadow|linear-gradient|grid-template)\s*:/i.test(css), 'Unsupported CSS property in ' + p + '.css');
     assert(!/\b(const|let)\s+[A-Za-z_$]/.test(js), 'Use ES5 var for JerryScript in ' + p + '.js');
     assert(!/=>/.test(js), 'Avoid arrow functions for JerryScript in ' + p + '.js');
+
+    // Lite Wearable ace_engine_lite collapses flex containers without explicit width & height to 0px
+    const ruleRe = /(\.[a-zA-Z0-9_-]+)\s*\{([^}]+)\}/g;
+    let m;
+    while ((m = ruleRe.exec(css)) !== null) {
+      const sel = m[1];
+      const body = m[2];
+      if (/display\s*:\s*flex|flex-direction\s*:/.test(body)) {
+        assert(/\bwidth\s*:/.test(body), 'Missing explicit width on flex container ' + p + '.css ' + sel);
+        assert(/\bheight\s*:/.test(body), 'Missing explicit height on flex container ' + p + '.css ' + sel);
+      }
+    }
   }
 });
 

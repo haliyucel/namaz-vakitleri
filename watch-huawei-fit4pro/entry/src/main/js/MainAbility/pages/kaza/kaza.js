@@ -49,7 +49,7 @@ export default {
     var st = this.kazaState || storageHelper.normalizeKazaState(null);
     var totalP = st.sabah + st.ogle + st.ikindi + st.aksam + st.yatsi + st.vitir;
     this.summaryText = 'Namaz: ' + totalP + ' • Oruç: ' + st.oruc + ' • Bugün: ' + st.todayCount;
-    this.undoLabel = st.lastKey ? 'Geri Al ↺' : 'Geri Al';
+    this.undoLabel = st.lastKey ? 'Geri Al (<)' : 'Geri Al';
 
     var rows = [];
     var i;

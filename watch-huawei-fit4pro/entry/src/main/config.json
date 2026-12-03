@@ -3,8 +3,8 @@
     "bundleName": "com.namazvakti.watch",
     "vendor": "namazvakti",
     "version": {
-      "code": 1002000,
-      "name": "1.2.0"
+      "code": 1002001,
+      "name": "1.2.1"
     }
   },
   "deviceConfig": {},

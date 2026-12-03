@@ -88,11 +88,11 @@ function computeDialState(headingDeg, qiblaBearingDeg, dialSize) {
 
   var turnText;
   if (isAligned) {
-    turnText = 'KIBLE TAMAM ✓';
+    turnText = 'KIBLE TAMAM';
   } else if (diff > 0) {
-    turnText = 'SAĞA ' + Math.round(absDiff) + '° →';
+    turnText = 'SAĞA ' + Math.round(absDiff) + '° >';
   } else {
-    turnText = '← SOLA ' + Math.round(absDiff) + '°';
+    turnText = '< SOLA ' + Math.round(absDiff) + '°';
   }
 
   return {

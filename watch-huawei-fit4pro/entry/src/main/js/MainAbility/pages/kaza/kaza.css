@@ -32,7 +32,6 @@
 .kaza-list {
   width: 374px;
   height: 322px;
-  flex-direction: column;
 }
 
 .quick-item {

@@ -13,7 +13,7 @@
             <text class="topic-cat">{{ $item.category }}</text>
             <text class="topic-title">{{ $item.title }}</text>
           </div>
-          <text class="topic-arrow">›</text>
+          <text class="topic-arrow">&gt;</text>
         </div>
       </list-item>
     </list>
@@ -50,7 +50,7 @@
     </list>
 
     <div class="back-btn" onclick="closeDetail">
-      <text class="back-text">← Listeye Dön</text>
+      <text class="back-text">&lt; Listeye Dön</text>
     </div>
   </div>
 </div>

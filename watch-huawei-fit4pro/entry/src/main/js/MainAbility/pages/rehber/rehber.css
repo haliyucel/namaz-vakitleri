@@ -22,7 +22,7 @@
 
 .header {
   width: 368px;
-  height: 54px;
+  height: 56px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -30,19 +30,24 @@
 }
 
 .header-title {
+  width: 360px;
+  height: 30px;
   font-size: 24px;
   color: #F6DF9E;
+  text-align: center;
 }
 
 .header-sub {
+  width: 360px;
+  height: 22px;
   font-size: 15px;
   color: #9CC0B3;
+  text-align: center;
 }
 
 .topic-list {
   width: 374px;
-  height: 322px;
-  flex-direction: column;
+  height: 320px;
 }
 
 .topic-item {
@@ -58,44 +63,58 @@
   height: 68px;
   border-radius: 18px;
   background-color: #0E1915;
-  border-width: 1px;
+  border-width: 2px;
   border-color: #1F3A30;
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
   padding-left: 16px;
-  padding-right: 16px;
+  padding-right: 14px;
 }
 
 .topic-left {
-  width: 300px;
+  width: 298px;
+  height: 58px;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
 }
 
 .topic-cat {
+  width: 296px;
+  height: 20px;
   font-size: 14px;
   color: #E5B95C;
 }
 
 .topic-title {
+  width: 296px;
+  height: 28px;
   font-size: 20px;
   color: #FFFFFF;
 }
 
 .topic-arrow {
-  font-size: 28px;
+  width: 24px;
+  height: 34px;
+  font-size: 26px;
   color: #E5B95C;
+  text-align: center;
 }
 
 .detail-cat {
+  width: 360px;
+  height: 20px;
   font-size: 15px;
   color: #E5B95C;
+  text-align: center;
 }
 
 .detail-title {
+  width: 360px;
+  height: 30px;
   font-size: 22px;
   color: #FFFFFF;
   text-align: center;
@@ -104,7 +123,6 @@
 .detail-list {
   width: 374px;
   height: 326px;
-  flex-direction: column;
 }
 
 .bullet-item {
@@ -131,6 +149,7 @@
 
 .bullet-text {
   width: 336px;
+  height: 110px;
   font-size: 18px;
   color: #E8F4EF;
 }
