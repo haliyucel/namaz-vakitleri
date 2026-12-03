@@ -1,10 +1,17 @@
 <div class="root" onswipe="handleSwipe">
   <div class="header">
-    <text class="header-title">Şehir Seç (81 İl)</text>
+    <text class="header-title">Konum & Şehir</text>
     <text class="header-sub">Seçili: {{ currentCityName }}</text>
   </div>
 
   <list class="city-list">
+    <list-item class="gps-item">
+      <div class="gps-card" onclick="requestGps" style="border-color: {{ gpsBorderColor }};">
+        <text class="gps-title">{{ gpsBtnTitle }}</text>
+        <text class="gps-sub">{{ gpsStatusText }}</text>
+      </div>
+    </list-item>
+
     <list-item class="city-item" for="{{ cityRows }}" tid="id">
       <div class="city-card" style="background-color: {{ $item.bgColor }}; border-color: {{ $item.borderColor }};" onclick="selectCity($item)">
         <text class="city-name" style="color: {{ $item.nameColor }};">{{ $item.name }}</text>
@@ -20,11 +27,11 @@
     <div class="nav-btn" onclick="goVakitler">
       <text class="nav-text">Vakit</text>
     </div>
-    <div class="nav-btn" onclick="goTesbih">
-      <text class="nav-text">Tesbih</text>
+    <div class="nav-btn" onclick="goKible">
+      <text class="nav-text">Kıble</text>
     </div>
-    <div class="nav-btn-active">
-      <text class="nav-text-active">Şehir</text>
+    <div class="nav-btn-active" onclick="goMenu">
+      <text class="nav-text-active">Menü</text>
     </div>
   </div>
 </div>

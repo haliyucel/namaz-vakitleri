@@ -1,7 +1,7 @@
 <div class="root" onswipe="handleSwipe">
   <div class="header">
     <text class="header-title">{{ cityName }} • Vakitler</text>
-    <text class="header-sub">{{ hijriText }}</text>
+    <text class="header-sub">{{ headerSub }}</text>
   </div>
 
   <list class="vakit-list">
@@ -47,11 +47,11 @@
     <div class="nav-btn-active">
       <text class="nav-text-active">Vakit</text>
     </div>
-    <div class="nav-btn" onclick="goTesbih">
-      <text class="nav-text">Tesbih</text>
+    <div class="nav-btn" onclick="goKible">
+      <text class="nav-text">Kıble</text>
     </div>
-    <div class="nav-btn" onclick="goSehir">
-      <text class="nav-text">Şehir</text>
+    <div class="nav-btn" onclick="goMenu">
+      <text class="nav-text">Menü</text>
     </div>
   </div>
 </div>

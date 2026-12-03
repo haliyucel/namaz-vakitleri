@@ -1,0 +1,69 @@
+<div class="root" onswipe="handleSwipe">
+  <div class="header">
+    <text class="header-title">Ayarlar</text>
+    <text class="header-sub">Uyarılar, Titreşim & Yöntem</text>
+  </div>
+
+  <list class="set-list">
+    <list-item class="set-item" for="{{ toggleRows }}" tid="key">
+      <div class="set-card" onclick="toggleOption($item)">
+        <div class="set-left">
+          <text class="set-title">{{ $item.title }}</text>
+          <text class="set-sub">{{ $item.sub }}</text>
+        </div>
+        <div class="pill" style="background-color: {{ $item.pillBg }};">
+          <text class="pill-text">{{ $item.pillText }}</text>
+        </div>
+      </div>
+    </list-item>
+
+    <list-item class="set-item">
+      <div class="set-card" onclick="cycleVibration">
+        <div class="set-left">
+          <text class="set-title">Titreşim Yoğunluğu</text>
+          <text class="set-sub">Değiştirmek için dokunun</text>
+        </div>
+        <div class="pill-gold">
+          <text class="pill-gold-text">{{ vibLabel }}</text>
+        </div>
+      </div>
+    </list-item>
+
+    <list-item class="set-item">
+      <div class="set-card" onclick="cycleMethod">
+        <div class="set-left">
+          <text class="set-title">Hesaplama Yöntemi</text>
+          <text class="set-sub">{{ methodDesc }}</text>
+        </div>
+        <div class="pill-method">
+          <text class="pill-method-text">{{ methodName }}</text>
+        </div>
+      </div>
+    </list-item>
+
+    <list-item class="test-item">
+      <div class="test-btn" onclick="triggerAlertTest">
+        <text class="test-btn-text">Uyarı & Titreşim Testi</text>
+      </div>
+    </list-item>
+
+    <list-item class="footer-item">
+      <text class="footer-credit">{{ creditLine }}</text>
+    </list-item>
+  </list>
+
+  <div class="nav-bar">
+    <div class="nav-btn" onclick="goIndex">
+      <text class="nav-text">Sayaç</text>
+    </div>
+    <div class="nav-btn" onclick="goVakitler">
+      <text class="nav-text">Vakit</text>
+    </div>
+    <div class="nav-btn" onclick="goKible">
+      <text class="nav-text">Kıble</text>
+    </div>
+    <div class="nav-btn-active" onclick="goMenu">
+      <text class="nav-text-active">Menü</text>
+    </div>
+  </div>
+</div>

@@ -1,24 +1,115 @@
 /**
- * Pure ES5 / JerryScript-safe Diyanet astronomical prayer time & Kerahat engine
+ * Pure ES5 / JerryScript-safe multi-method astronomical prayer time & Kerahat engine
  * for Huawei Watch Fit 4 Pro (HarmonyOS Lite Wearable).
  *
- * Calibrated identically to Android PrayerTimeCalculator.kt (Diyanet 18 / 17 deg + temkin offsets).
+ * Calibrated identically to Android PrayerTimeCalculator.kt & CalculationMethod.kt.
  * Works 100% offline with tiny heap footprint.
  */
 
 var PI = Math.PI;
 
-var DIYANET = {
-  fajrAngle: 18.0,
-  ishaAngle: 17.0,
-  asrShadowFactor: 1.0,
-  imsakOffsetMin: 0,
-  gunesOffsetMin: -7,
-  ogleOffsetMin: 5,
-  ikindiOffsetMin: 4,
-  aksamOffsetMin: 7,
-  yatsiOffsetMin: 1
-};
+var CALC_METHODS = [
+  {
+    id: 'DIYANET',
+    name: 'Diyanet',
+    desc: '18° / 17° + temkin',
+    fajrAngle: 18.0,
+    ishaAngle: 17.0,
+    ishaMinAfterMaghrib: 0,
+    asrShadowFactor: 1.0,
+    imsakOffsetMin: 0,
+    gunesOffsetMin: -7,
+    ogleOffsetMin: 5,
+    ikindiOffsetMin: 4,
+    aksamOffsetMin: 7,
+    yatsiOffsetMin: 1
+  },
+  {
+    id: 'MWL',
+    name: 'Dünya İslam B. (MWL)',
+    desc: '18° / 17°',
+    fajrAngle: 18.0,
+    ishaAngle: 17.0,
+    ishaMinAfterMaghrib: 0,
+    asrShadowFactor: 1.0,
+    imsakOffsetMin: 0,
+    gunesOffsetMin: 0,
+    ogleOffsetMin: 0,
+    ikindiOffsetMin: 0,
+    aksamOffsetMin: 0,
+    yatsiOffsetMin: 0
+  },
+  {
+    id: 'UMM_AL_QURA',
+    name: "Ümmü'l-Kura (Mekke)",
+    desc: '18.5° / +90 dk',
+    fajrAngle: 18.5,
+    ishaAngle: 0,
+    ishaMinAfterMaghrib: 90,
+    asrShadowFactor: 1.0,
+    imsakOffsetMin: 0,
+    gunesOffsetMin: 0,
+    ogleOffsetMin: 0,
+    ikindiOffsetMin: 0,
+    aksamOffsetMin: 0,
+    yatsiOffsetMin: 0
+  },
+  {
+    id: 'EGYPT',
+    name: 'Mısır Kurumu',
+    desc: '19.5° / 17.5°',
+    fajrAngle: 19.5,
+    ishaAngle: 17.5,
+    ishaMinAfterMaghrib: 0,
+    asrShadowFactor: 1.0,
+    imsakOffsetMin: 0,
+    gunesOffsetMin: 0,
+    ogleOffsetMin: 0,
+    ikindiOffsetMin: 0,
+    aksamOffsetMin: 0,
+    yatsiOffsetMin: 0
+  },
+  {
+    id: 'ISNA',
+    name: 'ISNA (K. Amerika)',
+    desc: '15° / 15°',
+    fajrAngle: 15.0,
+    ishaAngle: 15.0,
+    ishaMinAfterMaghrib: 0,
+    asrShadowFactor: 1.0,
+    imsakOffsetMin: 0,
+    gunesOffsetMin: 0,
+    ogleOffsetMin: 0,
+    ikindiOffsetMin: 0,
+    aksamOffsetMin: 0,
+    yatsiOffsetMin: 0
+  },
+  {
+    id: 'KARACHI',
+    name: 'Karaçi Üniv.',
+    desc: '18° / 18°',
+    fajrAngle: 18.0,
+    ishaAngle: 18.0,
+    ishaMinAfterMaghrib: 0,
+    asrShadowFactor: 1.0,
+    imsakOffsetMin: 0,
+    gunesOffsetMin: 0,
+    ogleOffsetMin: 0,
+    ikindiOffsetMin: 0,
+    aksamOffsetMin: 0,
+    yatsiOffsetMin: 0
+  }
+];
+
+function getMethod(methodId) {
+  var i;
+  for (i = 0; i < CALC_METHODS.length; i++) {
+    if (CALC_METHODS[i].id === methodId) {
+      return CALC_METHODS[i];
+    }
+  }
+  return CALC_METHODS[0];
+}
 
 var PRAYER_NAMES = ['İmsak', 'Güneş', 'Öğle', 'İkindi', 'Akşam', 'Yatsı'];
 
@@ -179,10 +270,11 @@ function computeHijriDateTurkish(year, month, day) {
 }
 
 /**
- * Calculates 6 Diyanet prayer times in minutes since midnight for (year, month 1..12, day).
- * If tzOffsetHours is omitted, uses the device's current timezone offset for that date.
+ * Calculates 6 prayer times in minutes since midnight for (year, month 1..12, day).
+ * Optional tzOffsetHours (defaults to local device TZ) and methodId (defaults to 'DIYANET').
  */
-function calculatePrayerDay(year, month, day, latitude, longitude, tzOffsetHours) {
+function calculatePrayerDay(year, month, day, latitude, longitude, tzOffsetHours, methodId) {
+  var method = getMethod(methodId);
   var tz = tzOffsetHours;
   if (tz === undefined || tz === null || isNaN(tz)) {
     var localNoon = new Date(year, month - 1, day, 12, 0, 0);
@@ -200,16 +292,21 @@ function calculatePrayerDay(year, month, day, latitude, longitude, tzOffsetHours
 
   var pass;
   for (pass = 0; pass < 2; pass++) {
-    var fajrH = sunAngleTime(jd0 + tImsak, latitude, -DIYANET.fajrAngle, true);
+    var fajrH = sunAngleTime(jd0 + tImsak, latitude, -method.fajrAngle, true);
     var sunriseH = sunAngleTime(jd0 + tGunes, latitude, -0.8333, true);
     var dhuhrH = midDay(jd0 + tOgle);
-    var asrH = asrTime(jd0 + tIkindi, latitude, DIYANET.asrShadowFactor);
+    var asrH = asrTime(jd0 + tIkindi, latitude, method.asrShadowFactor);
     var sunsetH = sunAngleTime(jd0 + tAksam, latitude, -0.8333, false);
-    var ishaH = sunAngleTime(jd0 + tYatsi, latitude, -DIYANET.ishaAngle, false);
+    var ishaH;
+    if (method.ishaMinAfterMaghrib > 0) {
+      ishaH = sunsetH + method.ishaMinAfterMaghrib / 60.0;
+    } else {
+      ishaH = sunAngleTime(jd0 + tYatsi, latitude, -method.ishaAngle, false);
+    }
 
     var nightHours = positiveMod(sunriseH - sunsetH, 24.0);
-    var safeFajr = isNaN(fajrH) ? (sunriseH - (DIYANET.fajrAngle / 60.0) * nightHours) : fajrH;
-    var safeIsha = isNaN(ishaH) ? (sunsetH + (DIYANET.ishaAngle / 60.0) * nightHours) : ishaH;
+    var safeFajr = isNaN(fajrH) ? (sunriseH - (method.fajrAngle / 60.0) * nightHours) : fajrH;
+    var safeIsha = isNaN(ishaH) ? (sunsetH + ((method.ishaAngle || 17.0) / 60.0) * nightHours) : ishaH;
 
     tImsak = safeFajr / 24.0;
     tGunes = sunriseH / 24.0;
@@ -221,12 +318,12 @@ function calculatePrayerDay(year, month, day, latitude, longitude, tzOffsetHours
 
   var shift = tz - longitude / 15.0;
   var mins = [
-    hoursToTotalMinutes(tImsak * 24.0 + shift + DIYANET.imsakOffsetMin / 60.0),
-    hoursToTotalMinutes(tGunes * 24.0 + shift + DIYANET.gunesOffsetMin / 60.0),
-    hoursToTotalMinutes(tOgle * 24.0 + shift + DIYANET.ogleOffsetMin / 60.0),
-    hoursToTotalMinutes(tIkindi * 24.0 + shift + DIYANET.ikindiOffsetMin / 60.0),
-    hoursToTotalMinutes(tAksam * 24.0 + shift + DIYANET.aksamOffsetMin / 60.0),
-    hoursToTotalMinutes(tYatsi * 24.0 + shift + DIYANET.yatsiOffsetMin / 60.0)
+    hoursToTotalMinutes(tImsak * 24.0 + shift + method.imsakOffsetMin / 60.0),
+    hoursToTotalMinutes(tGunes * 24.0 + shift + method.gunesOffsetMin / 60.0),
+    hoursToTotalMinutes(tOgle * 24.0 + shift + method.ogleOffsetMin / 60.0),
+    hoursToTotalMinutes(tIkindi * 24.0 + shift + method.ikindiOffsetMin / 60.0),
+    hoursToTotalMinutes(tAksam * 24.0 + shift + method.aksamOffsetMin / 60.0),
+    hoursToTotalMinutes(tYatsi * 24.0 + shift + method.yatsiOffsetMin / 60.0)
   ];
 
   var items = [];
@@ -269,6 +366,8 @@ function calculatePrayerDay(year, month, day, latitude, longitude, tzOffsetHours
 
   return {
     dateKey: year + '-' + pad2(month) + '-' + pad2(day),
+    methodId: method.id,
+    methodName: method.name,
     hijriText: computeHijriDateTurkish(year, month, day),
     minutes: mins,
     items: items,
@@ -277,10 +376,11 @@ function calculatePrayerDay(year, month, day, latitude, longitude, tzOffsetHours
 }
 
 /**
- * Evaluates live countdown & active Kerahat state at [nowDate] (JS Date).
+ * Evaluates live countdown, active Kerahat, and Friday (Cuma) status at [nowDate].
  */
 function evaluateLiveStatus(todayDay, tomorrowDay, nowDate) {
   var nowSec = nowDate.getHours() * 3600 + nowDate.getMinutes() * 60 + nowDate.getSeconds();
+  var isFriday = (nowDate.getDay() === 5);
   var nextIndex = -1;
   var nextName = PRAYER_NAMES[0];
   var nextTimeText = tomorrowDay.items[0].timeText;
@@ -294,7 +394,7 @@ function evaluateLiveStatus(todayDay, tomorrowDay, nowDate) {
     var pSec = todayDay.minutes[i] * 60;
     if (pSec > nowSec) {
       nextIndex = i;
-      nextName = PRAYER_NAMES[i];
+      nextName = (isFriday && i === 2) ? 'Cuma (Öğle)' : PRAYER_NAMES[i];
       nextTimeText = todayDay.items[i].timeText;
       remainingSec = pSec - nowSec;
       targetSec = pSec;
@@ -349,9 +449,22 @@ function evaluateLiveStatus(todayDay, tomorrowDay, nowDate) {
     }
   }
 
+  // Friday (Cuma) remaining seconds until Ogle (index 2)
+  var fridayOgleRemainingSec = -1;
+  var fridayOgleTimeText = todayDay.items[2].timeText;
+  if (isFriday) {
+    var ogleSec = todayDay.minutes[2] * 60;
+    if (ogleSec > nowSec) {
+      fridayOgleRemainingSec = ogleSec - nowSec;
+    }
+  }
+
   return {
     nextIndex: nextIndex,
     isTomorrow: isTomorrow,
+    isFriday: isFriday,
+    fridayOgleRemainingSec: fridayOgleRemainingSec,
+    fridayOgleTimeText: fridayOgleTimeText,
     nextName: nextName,
     nextTimeText: nextTimeText,
     remainingSec: remainingSec,
@@ -362,6 +475,8 @@ function evaluateLiveStatus(todayDay, tomorrowDay, nowDate) {
 }
 
 export default {
+  CALC_METHODS: CALC_METHODS,
+  getMethod: getMethod,
   PRAYER_NAMES: PRAYER_NAMES,
   calculatePrayerDay: calculatePrayerDay,
   evaluateLiveStatus: evaluateLiveStatus,

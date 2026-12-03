@@ -1,0 +1,53 @@
+<div class="root" onswipe="handleSwipe">
+  <div class="header">
+    <text class="header-title">Kaza Takibi</text>
+    <text class="header-sub">{{ summaryText }}</text>
+  </div>
+
+  <list class="kaza-list">
+    <list-item class="quick-item">
+      <div class="quick-row">
+        <div class="quick-btn" onclick="addMonth">
+          <text class="quick-text">+1 Ay (30)</text>
+        </div>
+        <div class="quick-btn-undo" onclick="undoLast">
+          <text class="quick-text-undo">{{ undoLabel }}</text>
+        </div>
+      </div>
+    </list-item>
+
+    <list-item class="kaza-item" for="{{ kazaRows }}" tid="key">
+      <div class="kaza-card">
+        <text class="kaza-name">{{ $item.label }}</text>
+        <div class="kaza-controls">
+          <div class="btn-minus" onclick="decRow($item)">
+            <text class="btn-minus-txt">-</text>
+          </div>
+          <text class="kaza-val">{{ $item.value }}</text>
+          <div class="btn-plus" onclick="incRow($item)">
+            <text class="btn-plus-txt">+</text>
+          </div>
+        </div>
+      </div>
+    </list-item>
+
+    <list-item class="hint-item">
+      <text class="hint-text">(-) Kıldım/Tuttum • (+) Borç Ekle</text>
+    </list-item>
+  </list>
+
+  <div class="nav-bar">
+    <div class="nav-btn" onclick="goIndex">
+      <text class="nav-text">Sayaç</text>
+    </div>
+    <div class="nav-btn" onclick="goVakitler">
+      <text class="nav-text">Vakit</text>
+    </div>
+    <div class="nav-btn" onclick="goKible">
+      <text class="nav-text">Kıble</text>
+    </div>
+    <div class="nav-btn-active" onclick="goMenu">
+      <text class="nav-text-active">Menü</text>
+    </div>
+  </div>
+</div>

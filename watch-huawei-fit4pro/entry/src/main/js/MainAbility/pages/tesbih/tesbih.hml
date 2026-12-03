@@ -30,11 +30,11 @@
     <div class="nav-btn" onclick="goVakitler">
       <text class="nav-text">Vakit</text>
     </div>
-    <div class="nav-btn-active">
-      <text class="nav-text-active">Tesbih</text>
+    <div class="nav-btn" onclick="goKible">
+      <text class="nav-text">Kıble</text>
     </div>
-    <div class="nav-btn" onclick="goSehir">
-      <text class="nav-text">Şehir</text>
+    <div class="nav-btn-active" onclick="goMenu">
+      <text class="nav-text-active">Menü</text>
     </div>
   </div>
 </div>

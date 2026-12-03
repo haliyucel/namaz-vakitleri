@@ -1,6 +1,6 @@
 /**
- * Offline city coordinates for Huawei Watch Fit 4 Pro (81 Turkish provinces + 6 key world cities).
- * Compact [name, lat, lon] format keeps JerryScript heap usage minimal (~3 KB).
+ * Offline city coordinates for Huawei Watch Fit 4 Pro (81 Turkish provinces + 6 key world cities)
+ * plus Haversine nearest-city matcher for GPS geolocation.
  */
 var CITIES = [
   ["İstanbul", 41.0193, 28.9479],
@@ -98,7 +98,37 @@ function getCity(index) {
   return { index: i, name: row[0], lat: row[1], lon: row[2] };
 }
 
+function haversineKm(lat1, lon1, lat2, lon2) {
+  var rad = Math.PI / 180.0;
+  var dLat = (lat2 - lat1) * rad;
+  var dLon = (lon2 - lon1) * rad;
+  var s1 = Math.sin(dLat / 2.0);
+  var s2 = Math.sin(dLon / 2.0);
+  var a = s1 * s1 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * s2 * s2;
+  var c = 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a));
+  return 6371.0088 * c;
+}
+
+function findNearestCity(lat, lon) {
+  var bestIdx = 0;
+  var bestKm = 999999;
+  var i;
+  for (i = 0; i < CITIES.length; i++) {
+    var d = haversineKm(lat, lon, CITIES[i][1], CITIES[i][2]);
+    if (d < bestKm) {
+      bestKm = d;
+      bestIdx = i;
+    }
+  }
+  return {
+    index: bestIdx,
+    name: CITIES[bestIdx][0],
+    distanceKm: Math.round(bestKm)
+  };
+}
+
 export default {
   CITIES: CITIES,
-  getCity: getCity
+  getCity: getCity,
+  findNearestCity: findNearestCity
 };

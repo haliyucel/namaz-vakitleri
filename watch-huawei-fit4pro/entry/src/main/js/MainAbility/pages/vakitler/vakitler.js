@@ -1,15 +1,16 @@
 import router from '@system.router';
 import appInfo from '../../common/appInfo';
-import cities from '../../common/cities';
 import prayerEngine from '../../common/prayerEngine';
 import storageHelper from '../../common/storageHelper';
 
 export default {
   data: {
     creditLine: appInfo.CREDIT_LINE,
-    cityIndex: 0,
     cityName: 'İstanbul',
-    hijriText: '',
+    locLat: 41.0193,
+    locLon: 28.9479,
+    methodId: 'DIYANET',
+    headerSub: '',
     prayerRows: [],
     kerahatRows: []
   },
@@ -37,34 +38,40 @@ export default {
 
   loadAndBuild: function () {
     var self = this;
-    storageHelper.loadCityIndex(function (idx) {
-      var c = cities.getCity(idx);
-      self.cityIndex = c.index;
-      self.cityName = c.name;
-      self.computeDays();
-      self.refreshRows();
+    storageHelper.loadSettings(function (settings) {
+      self.methodId = settings.methodId;
+      storageHelper.loadLocation(function (loc) {
+        self.cityName = loc.name;
+        self.locLat = loc.lat;
+        self.locLon = loc.lon;
+        self.computeDays();
+        self.refreshRows();
+      });
     });
   },
 
   computeDays: function () {
     var now = new Date();
-    var c = cities.getCity(this.cityIndex);
     var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0);
     this.todayDay = prayerEngine.calculatePrayerDay(
       now.getFullYear(),
       now.getMonth() + 1,
       now.getDate(),
-      c.lat,
-      c.lon
+      this.locLat,
+      this.locLon,
+      null,
+      this.methodId
     );
     this.tomorrowDay = prayerEngine.calculatePrayerDay(
       tomorrow.getFullYear(),
       tomorrow.getMonth() + 1,
       tomorrow.getDate(),
-      c.lat,
-      c.lon
+      this.locLat,
+      this.locLon,
+      null,
+      this.methodId
     );
-    this.hijriText = this.todayDay.hijriText;
+    this.headerSub = this.todayDay.hijriText + ' • ' + this.todayDay.methodName;
   },
 
   refreshRows: function () {
@@ -79,9 +86,10 @@ export default {
     for (i = 0; i < this.todayDay.items.length; i++) {
       var it = this.todayDay.items[i];
       var isNext = (!status.isTomorrow && status.nextIndex === i);
+      var displayName = (status.isFriday && i === 2) ? 'Cuma (Öğle)' : it.name;
       pRows.push({
         id: i,
-        name: it.name,
+        name: displayName,
         timeText: it.timeText,
         isNext: isNext,
         bgColor: isNext ? '#0D3528' : '#0E1915',
@@ -130,7 +138,7 @@ export default {
     if (e.direction === 'right') {
       this.goIndex();
     } else if (e.direction === 'left') {
-      this.goTesbih();
+      this.goKible();
     }
   },
 
@@ -147,13 +155,13 @@ export default {
     });
   },
 
-  goTesbih: function () {
+  goKible: function () {
     this.stopTicker();
-    router.replace({ uri: 'pages/tesbih/tesbih' });
+    router.replace({ uri: 'pages/kible/kible' });
   },
 
-  goSehir: function () {
+  goMenu: function () {
     this.stopTicker();
-    router.replace({ uri: 'pages/sehir/sehir' });
+    router.replace({ uri: 'pages/menu/menu' });
   }
 };

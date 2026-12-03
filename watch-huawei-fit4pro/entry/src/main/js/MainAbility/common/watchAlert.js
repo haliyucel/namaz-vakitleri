@@ -24,21 +24,29 @@ function vibrateOnce(mode) {
 }
 
 /**
- * Triggers an unmistakable multi-pulse wrist vibration pattern for
- * 15-min (2 long), 5-min (3 long), Prayer Arrival (3 long), or Kerahat (2 long).
+ * Triggers a wrist vibration pattern scaled by vibrationLevel ('strong' | 'normal' | 'light').
  */
-function vibrateAlert(pulseCount) {
+function vibrateAlert(pulseCount, vibrationLevel) {
   clearTimers();
+  var level = vibrationLevel || 'strong';
+  var mode = (level === 'light') ? 'short' : 'long';
   var count = pulseCount && pulseCount > 0 ? pulseCount : 3;
-  vibrateOnce('long');
+  if (level === 'normal' && count > 2) {
+    count = 2;
+  } else if (level === 'light') {
+    count = 2;
+  }
+  var gapMs = (level === 'light') ? 450 : 650;
+
+  vibrateOnce(mode);
   var i;
   for (i = 1; i < count; i++) {
     (function (delayMs) {
       var id = setTimeout(function () {
-        vibrateOnce('long');
+        vibrateOnce(mode);
       }, delayMs);
       activeTimers.push(id);
-    })(i * 650);
+    })(i * gapMs);
   }
 }
 
@@ -55,17 +63,23 @@ function setKeepScreenOn(enabled) {
 }
 
 /**
- * Pure helper: determines whether a 15m / 5m / Kerahat / Prayer milestone should fire now.
- * Returns { key, kind, badge, title, subtitle, pulses, bgColor, borderColor } or null.
+ * Pure helper: determines whether a 15m / 5m / Friday-30m / Kerahat milestone should fire now.
+ * Respects user toggle settings ({ warn15, warn5, warnKerahat, warnFriday }).
  */
-function detectAlertMilestone(status, todayDateKey, lastFiredMap) {
+function detectAlertMilestone(status, todayDateKey, lastFiredMap, settings) {
   if (!status) {
     return null;
   }
+  var cfg = settings || {};
+  var enable15 = cfg.warn15 !== false;
+  var enable5 = cfg.warn5 !== false;
+  var enableKerahat = cfg.warnKerahat !== false;
+  var enableFriday = cfg.warnFriday !== false;
+
   var prefix = todayDateKey + '#' + status.nextIndex + '#' + (status.isTomorrow ? 'T' : 'D');
 
   // 1. 5-minute urgent warning window (5:00 down to 0:01)
-  if (status.remainingSec <= 300 && status.remainingSec > 0) {
+  if (enable5 && status.remainingSec <= 300 && status.remainingSec > 0) {
     var key5 = prefix + '#WARN5';
     if (!lastFiredMap[key5]) {
       return {
@@ -79,7 +93,7 @@ function detectAlertMilestone(status, todayDateKey, lastFiredMap) {
         borderColor: '#FF6B57'
       };
     }
-  } else if (status.remainingSec <= 900 && status.remainingSec > 300) {
+  } else if (enable15 && status.remainingSec <= 900 && status.remainingSec > 300) {
     // 2. 15-minute first warning window (15:00 down to 5:01)
     var key15 = prefix + '#WARN15';
     if (!lastFiredMap[key15]) {
@@ -96,8 +110,25 @@ function detectAlertMilestone(status, todayDateKey, lastFiredMap) {
     }
   }
 
-  // 3. Active Kerahat window start
-  if (status.activeKerahat) {
+  // 3. Friday (Cuma) special 30-minute reminder before Ogle
+  if (enableFriday && status.isFriday && status.fridayOgleRemainingSec > 900 && status.fridayOgleRemainingSec <= 1800) {
+    var keyCuma = todayDateKey + '#CUMA30';
+    if (!lastFiredMap[keyCuma]) {
+      return {
+        key: keyCuma,
+        kind: 'CUMA30',
+        badge: 'CUMA VAKTİ HATIRLATMA',
+        title: 'Cuma Namazına 30 dk!',
+        subtitle: 'Cuma (Öğle): ' + status.fridayOgleTimeText,
+        pulses: 2,
+        bgColor: '#0A3527',
+        borderColor: '#2EE69A'
+      };
+    }
+  }
+
+  // 4. Active Kerahat window start
+  if (enableKerahat && status.activeKerahat) {
     var keyK = todayDateKey + '#KERAHAT#' + status.activeKerahat.key;
     if (!lastFiredMap[keyK]) {
       return {

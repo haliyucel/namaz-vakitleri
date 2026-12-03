@@ -6,11 +6,15 @@
     },
     {
       "name": "MainAbility_desc",
-      "value": "Huawei Watch Fit 4 Pro icin Diyanet uyumlu namaz vakitleri, kerahat sayaci ve tesbih"
+      "value": "Huawei Watch Fit 4 Pro icin Diyanet uyumlu namaz vakitleri, kible pusulasi, kaza takibi, rehber ve tesbih"
     },
     {
       "name": "reason_vibrate",
-      "value": "Tesbih sayaci ve vakit dokunuslarinda hafif titresim geri bildirimi icin"
+      "value": "Vakit uyarilari, kible hizalama ve tesbih dokunuslarinda titresim geri bildirimi icin"
+    },
+    {
+      "name": "reason_location",
+      "value": "GPS ile bulundugunuz konuma gore namaz vakitlerini ve kible acisini hesaplamak icin"
     }
   ]
 }

@@ -1,0 +1,52 @@
+<div class="root" onswipe="handleSwipe">
+  <div class="header">
+    <text class="header-title">Kıble Pusulası</text>
+    <text class="header-sub">{{ headerSub }}</text>
+  </div>
+
+  <!-- Circular Watch Compass Dial (Pure <stack> + positioned elements for 100% LiteOS reliability) -->
+  <stack class="compass-stack">
+    <div class="compass-ring" style="border-color: {{ ringColor }};"></div>
+    <div class="top-pointer" style="background-color: {{ ringColor }};"></div>
+
+    <!-- North (K) Indicator -->
+    <div class="north-dot" style="left: {{ northX }}; top: {{ northY }};">
+      <text class="north-txt">K</text>
+    </div>
+
+    <!-- Glowing Pointer Ray Dots Toward Kaaba -->
+    <div class="ray-dot-1" style="left: {{ dot1X }}; top: {{ dot1Y }}; background-color: {{ orbColor }};"></div>
+    <div class="ray-dot-2" style="left: {{ dot2X }}; top: {{ dot2Y }}; background-color: {{ orbColor }};"></div>
+    <div class="ray-dot-3" style="left: {{ dot3X }}; top: {{ dot3Y }}; background-color: {{ orbColor }};"></div>
+
+    <!-- Kaaba Target Orb -->
+    <div class="qibla-orb" style="left: {{ qiblaX }}; top: {{ qiblaY }}; background-color: {{ orbColor }};">
+      <div class="kaaba-box"></div>
+    </div>
+
+    <!-- Center Turn Guidance Pill -->
+    <div class="center-pill" style="border-color: {{ ringColor }};">
+      <text class="center-turn" style="color: {{ turnColor }};">{{ turnText }}</text>
+      <text class="center-deg">Kıble {{ qiblaDegText }}</text>
+    </div>
+  </stack>
+
+  <div class="info-row">
+    <text class="info-text">{{ sensorInfoText }}</text>
+  </div>
+
+  <div class="nav-bar">
+    <div class="nav-btn" onclick="goIndex">
+      <text class="nav-text">Sayaç</text>
+    </div>
+    <div class="nav-btn" onclick="goVakitler">
+      <text class="nav-text">Vakit</text>
+    </div>
+    <div class="nav-btn-active">
+      <text class="nav-text-active">Kıble</text>
+    </div>
+    <div class="nav-btn" onclick="goMenu">
+      <text class="nav-text">Menü</text>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,56 @@
+<div class="root" onswipe="handleSwipe">
+  <!-- 1. TOPIC LIST VIEW -->
+  <div class="wrap" if="{{ showList }}">
+    <div class="header">
+      <text class="header-title">Dini Rehber</text>
+      <text class="header-sub">Hanefî / Diyanet Özet Fıkıh</text>
+    </div>
+
+    <list class="topic-list">
+      <list-item class="topic-item" for="{{ topics }}" tid="id">
+        <div class="topic-card" onclick="openTopic($item)">
+          <div class="topic-left">
+            <text class="topic-cat">{{ $item.category }}</text>
+            <text class="topic-title">{{ $item.title }}</text>
+          </div>
+          <text class="topic-arrow">›</text>
+        </div>
+      </list-item>
+    </list>
+
+    <div class="nav-bar">
+      <div class="nav-btn" onclick="goIndex">
+        <text class="nav-text">Sayaç</text>
+      </div>
+      <div class="nav-btn" onclick="goVakitler">
+        <text class="nav-text">Vakit</text>
+      </div>
+      <div class="nav-btn" onclick="goKible">
+        <text class="nav-text">Kıble</text>
+      </div>
+      <div class="nav-btn-active" onclick="goMenu">
+        <text class="nav-text-active">Menü</text>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. TOPIC DETAIL VIEW -->
+  <div class="wrap" if="{{ showDetail }}">
+    <div class="header">
+      <text class="detail-cat">{{ selectedCategory }}</text>
+      <text class="detail-title">{{ selectedTitle }}</text>
+    </div>
+
+    <list class="detail-list">
+      <list-item class="bullet-item" for="{{ selectedBullets }}" tid="id">
+        <div class="bullet-card">
+          <text class="bullet-text">{{ $item.text }}</text>
+        </div>
+      </list-item>
+    </list>
+
+    <div class="back-btn" onclick="closeDetail">
+      <text class="back-text">← Listeye Dön</text>
+    </div>
+  </div>
+</div>

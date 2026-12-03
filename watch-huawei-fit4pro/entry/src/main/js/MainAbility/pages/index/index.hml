@@ -1,5 +1,5 @@
 <div class="root" onswipe="handleSwipe">
-  <!-- 1. FULL-SCREEN 15m / 5m / KERAHAT ALERT OVERLAY -->
+  <!-- 1. FULL-SCREEN 15m / 5m / CUMA / KERAHAT ALERT OVERLAY -->
   <div class="alert-screen" if="{{ alertActive }}" style="background-color: {{ alertBgColor }}; border-color: {{ alertBorderColor }};">
     <div class="alert-badge" style="background-color: {{ alertBorderColor }};">
       <text class="alert-badge-text">{{ alertBadge }}</text>
@@ -40,7 +40,7 @@
 
   <!-- 3. NORMAL WATCH HOME VIEW -->
   <div class="normal-wrap" if="{{ showNormalView }}">
-    <!-- Top Header: City + Full-Screen Button -->
+    <!-- Top Header: City (taps to City/GPS) + Full-Screen Button -->
     <div class="header">
       <div class="city-pill" onclick="goSehir">
         <text class="city-text">{{ cityName }}</text>
@@ -50,7 +50,7 @@
       </div>
     </div>
 
-    <!-- Unmistakable Developer + Version Line -->
+    <!-- Developer + Version Line -->
     <text class="credit-bar">{{ creditLine }}</text>
 
     <!-- Hero Card (Tap to enter Full-Screen!) -->
@@ -95,7 +95,7 @@
       </div>
     </div>
 
-    <!-- Bottom 4-Tab Navigation Bar -->
+    <!-- Unified Bottom 4-Tab Navigation Bar -->
     <div class="nav-bar">
       <div class="nav-btn-active">
         <text class="nav-text-active">Sayaç</text>
@@ -103,11 +103,11 @@
       <div class="nav-btn" onclick="goVakitler">
         <text class="nav-text">Vakit</text>
       </div>
-      <div class="nav-btn" onclick="goTesbih">
-        <text class="nav-text">Tesbih</text>
+      <div class="nav-btn" onclick="goKible">
+        <text class="nav-text">Kıble</text>
       </div>
-      <div class="nav-btn" onclick="goSehir">
-        <text class="nav-text">Şehir</text>
+      <div class="nav-btn" onclick="goMenu">
+        <text class="nav-text">Menü</text>
       </div>
     </div>
   </div>

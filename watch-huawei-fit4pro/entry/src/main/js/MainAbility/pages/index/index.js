@@ -1,7 +1,6 @@
 import app from '@system.app';
 import router from '@system.router';
 import appInfo from '../../common/appInfo';
-import cities from '../../common/cities';
 import prayerEngine from '../../common/prayerEngine';
 import storageHelper from '../../common/storageHelper';
 import watchAlert from '../../common/watchAlert';
@@ -10,8 +9,11 @@ export default {
   data: {
     creditLine: appInfo.CREDIT_LINE,
     testAlert: false,
-    cityIndex: 0,
     cityName: 'İstanbul',
+    locLat: 41.0193,
+    locLon: 28.9479,
+    locKey: 'city#0',
+    methodId: 'DIYANET',
     nextName: 'Öğle',
     nextTimeText: '--:--',
     remainingText: '00:00:00',
@@ -43,7 +45,7 @@ export default {
     showWarnTag: false,
     warnTagText: '',
     warnTagColor: '#C65D07',
-    // Full-screen 15m / 5m / Kerahat alert overlay
+    // Full-screen 15m / 5m / Cuma / Kerahat alert overlay
     alertActive: false,
     alertKind: '',
     alertBadge: '',
@@ -54,6 +56,7 @@ export default {
     alertBorderColor: '#E5B95C'
   },
 
+  userSettings: null,
   todayDay: null,
   tomorrowDay: null,
   cachedDateKey: '',
@@ -63,11 +66,12 @@ export default {
 
   onInit: function () {
     this.firedAlerts = {};
-    this.loadCityAndRefresh();
+    this.userSettings = storageHelper.cloneSettings(null);
+    this.loadStateAndRefresh();
   },
 
   onShow: function () {
-    this.loadCityAndRefresh();
+    this.loadStateAndRefresh();
     this.startTicker();
     if (this.testAlert) {
       this.testAlert = false;
@@ -107,37 +111,45 @@ export default {
     this.keepScreenLabel = this.keepScreenOn ? 'Ekran: Açık' : 'Ekran: Normal';
   },
 
-  loadCityAndRefresh: function () {
+  loadStateAndRefresh: function () {
     var self = this;
-    storageHelper.loadCityIndex(function (idx) {
-      var c = cities.getCity(idx);
-      self.cityIndex = c.index;
-      self.cityName = c.name;
-      self.cachedDateKey = '';
-      self.updateTick();
+    storageHelper.loadSettings(function (settings) {
+      self.userSettings = settings;
+      self.methodId = settings.methodId;
+      storageHelper.loadLocation(function (loc) {
+        self.cityName = loc.name;
+        self.locLat = loc.lat;
+        self.locLon = loc.lon;
+        self.locKey = loc.mode + '#' + loc.lat.toFixed(3) + '#' + loc.lon.toFixed(3);
+        self.cachedDateKey = '';
+        self.updateTick();
+      });
     });
   },
 
   ensurePrayerDays: function (now) {
-    var key = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate() + '#' + this.cityIndex;
+    var key = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate() + '#' + this.locKey + '#' + this.methodId;
     if (this.cachedDateKey === key && this.todayDay && this.tomorrowDay) {
       return;
     }
-    var c = cities.getCity(this.cityIndex);
     var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0);
     this.todayDay = prayerEngine.calculatePrayerDay(
       now.getFullYear(),
       now.getMonth() + 1,
       now.getDate(),
-      c.lat,
-      c.lon
+      this.locLat,
+      this.locLon,
+      null,
+      this.methodId
     );
     this.tomorrowDay = prayerEngine.calculatePrayerDay(
       tomorrow.getFullYear(),
       tomorrow.getMonth() + 1,
       tomorrow.getDate(),
-      c.lat,
-      c.lon
+      this.locLat,
+      this.locLon,
+      null,
+      this.methodId
     );
     this.cachedDateKey = key;
     this.hijriText = this.todayDay.hijriText;
@@ -147,6 +159,7 @@ export default {
     var now = new Date();
     this.ensurePrayerDays(now);
     var status = prayerEngine.evaluateLiveStatus(this.todayDay, this.tomorrowDay, now);
+    var cfg = this.userSettings || storageHelper.DEFAULT_SETTINGS;
 
     this.nextName = status.nextName;
     this.nextTimeText = status.nextTimeText;
@@ -164,7 +177,7 @@ export default {
       this.fsSubText = 'Çıkış: ' + this.kerahatRange + ' • ' + this.nextName + ' ' + this.nextTimeText;
     } else {
       this.isKerahat = false;
-      this.fsBgColor = status.remainingSec <= 300 ? '#360F0F' : '#061C15';
+      this.fsBgColor = (cfg.warn5 && status.remainingSec <= 300) ? '#360F0F' : '#061C15';
       this.fsLabelText = this.nextName + ' Vaktine Kalan';
       this.fsTimerText = this.remainingText;
       this.fsSubText = this.nextName + ' • ' + this.nextTimeText + ' • ' + this.hijriText;
@@ -174,25 +187,30 @@ export default {
       this.alertTimerText = (this.alertKind === 'KERAHAT') ? this.kerahatRemainingText : this.remainingText;
     }
 
-    // Highlight 15-min and 5-min windows visibly on BOTH normal and full-screen views
-    if (status.remainingSec <= 300 && status.remainingSec > 0) {
+    // Highlight 5m / 15m / Friday 30m windows visibly on BOTH normal and full-screen views
+    if (cfg.warn5 && status.remainingSec <= 300 && status.remainingSec > 0) {
       this.showWarnTag = true;
       this.warnTagText = 'SON 5 DK UYARISI!';
       this.warnTagColor = '#C9382B';
       this.heroBorderColor = '#FF6B57';
-    } else if (status.remainingSec <= 900 && status.remainingSec > 300) {
+    } else if (cfg.warn15 && status.remainingSec <= 900 && status.remainingSec > 300) {
       this.showWarnTag = true;
       this.warnTagText = '15 DK UYARISI AKTİF';
       this.warnTagColor = '#B57B14';
       this.heroBorderColor = '#E5B95C';
+    } else if (cfg.warnFriday && status.isFriday && status.fridayOgleRemainingSec > 900 && status.fridayOgleRemainingSec <= 1800) {
+      this.showWarnTag = true;
+      this.warnTagText = 'CUMA VAKTİ YAKLAŞIYOR';
+      this.warnTagColor = '#0E7B57';
+      this.heroBorderColor = '#2EE69A';
     } else {
       this.showWarnTag = false;
       this.warnTagText = '';
       this.heroBorderColor = '#156248';
     }
 
-    // Trigger full-screen vibration alert when entering 15m / 5m / Kerahat window
-    var milestone = watchAlert.detectAlertMilestone(status, this.todayDay.dateKey, this.firedAlerts);
+    // Trigger full-screen vibration alert when entering enabled milestone windows
+    var milestone = watchAlert.detectAlertMilestone(status, this.todayDay.dateKey, this.firedAlerts, cfg);
     if (milestone) {
       this.firedAlerts[milestone.key] = true;
       this.showFullScreenAlert(milestone);
@@ -206,17 +224,18 @@ export default {
     var day1 = (i0 + 1 >= 6) ? this.tomorrowDay : srcDay;
     var day2 = (i0 + 2 >= 6) ? this.tomorrowDay : srcDay;
 
-    this.preview1Name = srcDay.items[i0].name;
+    this.preview1Name = (status.isFriday && !status.isTomorrow && i0 === 2) ? 'Cuma' : srcDay.items[i0].name;
     this.preview1Time = srcDay.items[i0].timeText;
-    this.preview2Name = day1.items[i1].name;
+    this.preview2Name = (status.isFriday && day1 === this.todayDay && i1 === 2) ? 'Cuma' : day1.items[i1].name;
     this.preview2Time = day1.items[i1].timeText;
-    this.preview3Name = day2.items[i2].name;
+    this.preview3Name = (status.isFriday && day2 === this.todayDay && i2 === 2) ? 'Cuma' : day2.items[i2].name;
     this.preview3Time = day2.items[i2].timeText;
 
     this.syncViewFlags();
   },
 
   showFullScreenAlert: function (milestone) {
+    var cfg = this.userSettings || storageHelper.DEFAULT_SETTINGS;
     this.alertActive = true;
     this.alertKind = milestone.kind;
     this.alertBadge = milestone.badge;
@@ -228,7 +247,7 @@ export default {
     this.syncViewFlags();
 
     watchAlert.setKeepScreenOn(true);
-    watchAlert.vibrateAlert(milestone.pulses);
+    watchAlert.vibrateAlert(milestone.pulses, cfg.vibrationLevel);
 
     this.clearAlertAutoClose();
     var self = this;
@@ -312,9 +331,14 @@ export default {
     router.replace({ uri: 'pages/vakitler/vakitler' });
   },
 
-  goTesbih: function () {
+  goKible: function () {
     this.stopTicker();
-    router.replace({ uri: 'pages/tesbih/tesbih' });
+    router.replace({ uri: 'pages/kible/kible' });
+  },
+
+  goMenu: function () {
+    this.stopTicker();
+    router.replace({ uri: 'pages/menu/menu' });
   },
 
   goSehir: function () {

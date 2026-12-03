@@ -3,8 +3,8 @@
     "bundleName": "com.namazvakti.watch",
     "vendor": "namazvakti",
     "version": {
-      "code": 1001001,
-      "name": "1.1.1"
+      "code": 1002000,
+      "name": "1.2.0"
     }
   },
   "deviceConfig": {},
@@ -33,8 +33,13 @@
         "pages": [
           "pages/index/index",
           "pages/vakitler/vakitler",
+          "pages/kible/kible",
+          "pages/menu/menu",
           "pages/tesbih/tesbih",
-          "pages/sehir/sehir"
+          "pages/kaza/kaza",
+          "pages/rehber/rehber",
+          "pages/sehir/sehir",
+          "pages/ayarlar/ayarlar"
         ],
         "name": ".MainAbility",
         "window": {
@@ -47,6 +52,16 @@
       {
         "name": "ohos.permission.VIBRATE",
         "reason": "$string:reason_vibrate",
+        "usedScene": {
+          "ability": [
+            ".MainAbility"
+          ],
+          "when": "inuse"
+        }
+      },
+      {
+        "name": "ohos.permission.LOCATION",
+        "reason": "$string:reason_location",
         "usedScene": {
           "ability": [
             ".MainAbility"
