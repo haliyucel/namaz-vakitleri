@@ -6,16 +6,6 @@
 
   <list class="menu-list">
     <list-item class="menu-item">
-      <div class="menu-card" onclick="goTesbih">
-        <div class="menu-left">
-          <text class="menu-title">Tesbih / Zikirmatik</text>
-          <text class="menu-sub">33 / 99 titreşimli zikir sayacı</text>
-        </div>
-        <text class="menu-arrow">&gt;</text>
-      </div>
-    </list-item>
-
-    <list-item class="menu-item">
       <div class="menu-card" onclick="goKaza">
         <div class="menu-left">
           <text class="menu-title">Kaza Namazı & Oruç</text>
@@ -63,8 +53,8 @@
     <div class="nav-btn" onclick="goVakitler">
       <text class="nav-text">Vakit</text>
     </div>
-    <div class="nav-btn" onclick="goKible">
-      <text class="nav-text">Kıble</text>
+    <div class="nav-btn" onclick="goTesbih">
+      <text class="nav-text">Tesbih</text>
     </div>
     <div class="nav-btn-active">
       <text class="nav-text-active">Menü</text>

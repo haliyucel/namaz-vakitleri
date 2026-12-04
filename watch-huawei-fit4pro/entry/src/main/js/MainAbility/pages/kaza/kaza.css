@@ -1,18 +1,18 @@
 .root {
-  width: 408px;
-  height: 480px;
+  width: 100%;
+  height: 100%;
   background-color: #000000;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding-top: 16px;
-  padding-bottom: 14px;
+  padding-top: 26px;
+  padding-bottom: 34px;
 }
 
 .header {
-  width: 368px;
-  height: 54px;
+  width: 286px;
+  height: 48px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -20,31 +20,37 @@
 }
 
 .header-title {
-  font-size: 24px;
+  width: 282px;
+  height: 26px;
+  font-size: 21px;
   color: #F6DF9E;
+  text-align: center;
 }
 
 .header-sub {
-  font-size: 16px;
+  width: 282px;
+  height: 20px;
+  font-size: 14px;
   color: #9CC0B3;
+  text-align: center;
 }
 
 .kaza-list {
-  width: 374px;
-  height: 322px;
+  width: 358px;
+  height: 278px;
 }
 
 .quick-item {
-  width: 374px;
-  height: 58px;
+  width: 358px;
+  height: 54px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .quick-row {
-  width: 364px;
-  height: 50px;
+  width: 348px;
+  height: 46px;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -52,8 +58,8 @@
 }
 
 .quick-btn {
-  width: 174px;
-  height: 46px;
+  width: 168px;
+  height: 44px;
   border-radius: 16px;
   background-color: #103226;
   border-width: 1px;
@@ -64,13 +70,13 @@
 }
 
 .quick-text {
-  font-size: 18px;
+  font-size: 17px;
   color: #F6DF9E;
 }
 
 .quick-btn-undo {
-  width: 174px;
-  height: 46px;
+  width: 168px;
+  height: 44px;
   border-radius: 16px;
   background-color: #19221F;
   border-width: 1px;
@@ -81,21 +87,21 @@
 }
 
 .quick-text-undo {
-  font-size: 18px;
+  font-size: 17px;
   color: #DCECE6;
 }
 
 .kaza-item {
-  width: 374px;
-  height: 66px;
+  width: 358px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .kaza-card {
-  width: 364px;
-  height: 58px;
+  width: 348px;
+  height: 56px;
   border-radius: 16px;
   background-color: #0E1915;
   border-width: 1px;
@@ -104,18 +110,18 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  padding-left: 16px;
-  padding-right: 12px;
+  padding-left: 14px;
+  padding-right: 10px;
 }
 
 .kaza-name {
-  font-size: 21px;
+  font-size: 20px;
   color: #FFFFFF;
 }
 
 .kaza-controls {
-  width: 188px;
-  height: 46px;
+  width: 178px;
+  height: 44px;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -123,8 +129,8 @@
 }
 
 .btn-minus {
-  width: 52px;
-  height: 44px;
+  width: 48px;
+  height: 42px;
   border-radius: 14px;
   background-color: #0E6B4E;
   display: flex;
@@ -133,20 +139,20 @@
 }
 
 .btn-minus-txt {
-  font-size: 28px;
+  font-size: 26px;
   color: #FFFFFF;
 }
 
 .kaza-val {
-  width: 72px;
-  font-size: 23px;
+  width: 68px;
+  font-size: 22px;
   color: #F6DF9E;
   text-align: center;
 }
 
 .btn-plus {
-  width: 52px;
-  height: 44px;
+  width: 48px;
+  height: 42px;
   border-radius: 14px;
   background-color: #1C2E27;
   border-width: 1px;
@@ -157,28 +163,30 @@
 }
 
 .btn-plus-txt {
-  font-size: 26px;
+  font-size: 24px;
   color: #DCECE6;
 }
 
 .hint-item {
-  width: 374px;
-  height: 40px;
+  width: 358px;
+  height: 38px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .hint-text {
-  font-size: 15px;
+  width: 344px;
+  height: 22px;
+  font-size: 14px;
   color: #7FA195;
   text-align: center;
 }
 
 .nav-bar {
-  width: 368px;
-  height: 60px;
-  border-radius: 30px;
+  width: 296px;
+  height: 50px;
+  border-radius: 25px;
   background-color: #121C18;
   border-width: 1px;
   border-color: #223830;
@@ -186,23 +194,23 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-around;
-  padding-left: 6px;
-  padding-right: 6px;
+  padding-left: 4px;
+  padding-right: 4px;
 }
 
 .nav-btn {
-  width: 84px;
-  height: 46px;
-  border-radius: 23px;
+  width: 70px;
+  height: 40px;
+  border-radius: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .nav-btn-active {
-  width: 84px;
-  height: 46px;
-  border-radius: 23px;
+  width: 70px;
+  height: 40px;
+  border-radius: 20px;
   background-color: #0E6B4E;
   display: flex;
   align-items: center;
@@ -210,11 +218,11 @@
 }
 
 .nav-text {
-  font-size: 18px;
+  font-size: 16px;
   color: #8CA89E;
 }
 
 .nav-text-active {
-  font-size: 18px;
+  font-size: 16px;
   color: #FFFFFF;
 }

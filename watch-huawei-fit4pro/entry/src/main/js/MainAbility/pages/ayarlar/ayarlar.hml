@@ -59,8 +59,8 @@
     <div class="nav-btn" onclick="goVakitler">
       <text class="nav-text">Vakit</text>
     </div>
-    <div class="nav-btn" onclick="goKible">
-      <text class="nav-text">Kıble</text>
+    <div class="nav-btn" onclick="goTesbih">
+      <text class="nav-text">Tesbih</text>
     </div>
     <div class="nav-btn-active" onclick="goMenu">
       <text class="nav-text-active">Menü</text>

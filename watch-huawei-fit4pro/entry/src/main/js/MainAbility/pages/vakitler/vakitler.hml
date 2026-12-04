@@ -47,8 +47,8 @@
     <div class="nav-btn-active">
       <text class="nav-text-active">Vakit</text>
     </div>
-    <div class="nav-btn" onclick="goKible">
-      <text class="nav-text">Kıble</text>
+    <div class="nav-btn" onclick="goTesbih">
+      <text class="nav-text">Tesbih</text>
     </div>
     <div class="nav-btn" onclick="goMenu">
       <text class="nav-text">Menü</text>

@@ -1,6 +1,6 @@
 .root {
-  width: 408px;
-  height: 480px;
+  width: 100%;
+  height: 100%;
   background-color: #000000;
   display: flex;
   flex-direction: column;
@@ -8,30 +8,29 @@
   justify-content: center;
 }
 
-/* 1. FULL-SCREEN 15m / 5m / KERAHAT ALERT OVERLAY */
+/* 1. FULL-SCREEN 15m / 5m / CUMA / KERAHAT ALERT OVERLAY */
 .alert-screen {
-  width: 408px;
-  height: 480px;
+  width: 100%;
+  height: 100%;
   background-color: #0A3527;
   border-width: 4px;
   border-color: #E5B95C;
-  border-radius: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding-top: 38px;
-  padding-bottom: 34px;
-  padding-left: 20px;
-  padding-right: 20px;
+  padding-top: 44px;
+  padding-bottom: 44px;
+  padding-left: 24px;
+  padding-right: 24px;
 }
 
 .alert-badge {
-  width: 320px;
-  height: 36px;
-  padding-left: 14px;
-  padding-right: 14px;
-  border-radius: 18px;
+  width: 268px;
+  height: 34px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 17px;
   background-color: #E5B95C;
   display: flex;
   align-items: center;
@@ -39,32 +38,38 @@
 }
 
 .alert-badge-text {
-  font-size: 18px;
+  font-size: 16px;
   color: #1A1200;
 }
 
 .alert-title {
-  font-size: 28px;
+  width: 340px;
+  height: 36px;
+  font-size: 26px;
   color: #FFFFFF;
   text-align: center;
 }
 
 .alert-timer {
-  font-size: 72px;
+  width: 340px;
+  height: 82px;
+  font-size: 66px;
   color: #FFF0A8;
   text-align: center;
 }
 
 .alert-sub {
-  font-size: 21px;
+  width: 330px;
+  height: 28px;
+  font-size: 19px;
   color: #DCECE6;
   text-align: center;
 }
 
 .alert-ok-btn {
-  width: 240px;
-  height: 58px;
-  border-radius: 29px;
+  width: 204px;
+  height: 52px;
+  border-radius: 26px;
   background-color: #E5B95C;
   display: flex;
   align-items: center;
@@ -72,28 +77,28 @@
 }
 
 .alert-ok-text {
-  font-size: 24px;
+  font-size: 22px;
   color: #1A1200;
 }
 
 /* 2. FULL-SCREEN COUNTDOWN MODE */
 .fs-screen {
-  width: 408px;
-  height: 480px;
+  width: 100%;
+  height: 100%;
   background-color: #061C15;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding-top: 26px;
-  padding-bottom: 24px;
-  padding-left: 18px;
-  padding-right: 18px;
+  padding-top: 38px;
+  padding-bottom: 38px;
+  padding-left: 20px;
+  padding-right: 20px;
 }
 
 .fs-top-row {
-  width: 360px;
-  height: 40px;
+  width: 278px;
+  height: 36px;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -101,16 +106,18 @@
 }
 
 .fs-city {
-  font-size: 22px;
+  width: 132px;
+  height: 28px;
+  font-size: 20px;
   color: #F6DF9E;
 }
 
 .fs-pill {
-  width: 158px;
-  height: 36px;
-  padding-left: 10px;
-  padding-right: 10px;
-  border-radius: 18px;
+  width: 138px;
+  height: 34px;
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 17px;
   background-color: #12362A;
   border-width: 1px;
   border-color: #2A7B5F;
@@ -120,13 +127,13 @@
 }
 
 .fs-pill-text {
-  font-size: 17px;
+  font-size: 15px;
   color: #D7F0E7;
 }
 
 .fs-center {
-  width: 372px;
-  height: 300px;
+  width: 354px;
+  height: 268px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -134,61 +141,69 @@
 }
 
 .fs-warn-chip {
-  width: 280px;
-  height: 32px;
-  padding-left: 12px;
-  padding-right: 12px;
-  border-radius: 16px;
+  width: 264px;
+  height: 30px;
+  padding-left: 10px;
+  padding-right: 10px;
+  border-radius: 15px;
   background-color: #C65D07;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .fs-warn-text {
-  font-size: 17px;
+  font-size: 16px;
   color: #FFFFFF;
 }
 
 .fs-label {
-  font-size: 25px;
+  width: 340px;
+  height: 30px;
+  font-size: 23px;
   color: #C4E6DA;
-  margin-bottom: 8px;
+  text-align: center;
+  margin-bottom: 6px;
 }
 
 .fs-big-timer {
-  font-size: 74px;
+  width: 348px;
+  height: 82px;
+  font-size: 68px;
   color: #FFFFFF;
-  margin-bottom: 14px;
+  text-align: center;
+  margin-bottom: 12px;
 }
 
 .fs-progress {
-  width: 332px;
-  height: 12px;
+  width: 308px;
+  height: 10px;
   color: #E5B95C;
   background-color: #1A4638;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .fs-sub {
-  font-size: 20px;
+  width: 336px;
+  height: 26px;
+  font-size: 18px;
   color: #F6DF9E;
   text-align: center;
 }
 
 .fs-bottom-row {
-  width: 360px;
-  height: 52px;
+  width: 240px;
+  height: 46px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .fs-exit-btn {
-  width: 230px;
-  height: 46px;
-  border-radius: 23px;
+  width: 206px;
+  height: 44px;
+  border-radius: 22px;
   background-color: #122820;
   border-width: 1px;
   border-color: #2B5949;
@@ -198,26 +213,26 @@
 }
 
 .fs-exit-text {
-  font-size: 19px;
+  font-size: 18px;
   color: #DCECE6;
 }
 
 /* 3. NORMAL WATCH HOME VIEW */
 .normal-wrap {
-  width: 408px;
-  height: 480px;
+  width: 100%;
+  height: 100%;
   background-color: #000000;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding-top: 16px;
-  padding-bottom: 14px;
+  padding-top: 26px;
+  padding-bottom: 34px;
 }
 
 .header {
-  width: 368px;
-  height: 38px;
+  width: 274px;
+  height: 36px;
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -225,19 +240,19 @@
 }
 
 .credit-bar {
-  width: 368px;
-  height: 22px;
-  font-size: 15px;
+  width: 312px;
+  height: 20px;
+  font-size: 14px;
   color: #C9B27A;
   text-align: center;
 }
 
 .city-pill {
-  width: 214px;
-  height: 36px;
-  padding-left: 12px;
-  padding-right: 12px;
-  border-radius: 18px;
+  width: 150px;
+  height: 34px;
+  padding-left: 10px;
+  padding-right: 10px;
+  border-radius: 17px;
   background-color: #103226;
   border-width: 1px;
   border-color: #1D684E;
@@ -248,16 +263,16 @@
 }
 
 .city-text {
-  font-size: 20px;
+  font-size: 18px;
   color: #F6DF9E;
 }
 
 .fs-btn {
-  width: 140px;
-  height: 36px;
-  padding-left: 10px;
-  padding-right: 10px;
-  border-radius: 18px;
+  width: 114px;
+  height: 34px;
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: 17px;
   background-color: #16241F;
   border-width: 1px;
   border-color: #366353;
@@ -267,13 +282,13 @@
 }
 
 .fs-btn-text {
-  font-size: 17px;
+  font-size: 16px;
   color: #DCECE6;
 }
 
 .hero-card {
-  width: 368px;
-  height: 210px;
+  width: 352px;
+  height: 192px;
   border-radius: 24px;
   background-color: #0B2A20;
   border-width: 2px;
@@ -282,16 +297,16 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding-left: 16px;
-  padding-right: 16px;
+  padding-left: 14px;
+  padding-right: 14px;
 }
 
 .warn-banner {
-  width: 280px;
-  height: 28px;
-  padding-left: 12px;
-  padding-right: 12px;
-  border-radius: 14px;
+  width: 260px;
+  height: 26px;
+  padding-left: 10px;
+  padding-right: 10px;
+  border-radius: 13px;
   background-color: #C65D07;
   display: flex;
   align-items: center;
@@ -300,33 +315,39 @@
 }
 
 .warn-banner-text {
-  font-size: 16px;
+  font-size: 15px;
   color: #FFFFFF;
 }
 
 .hero-label {
-  font-size: 21px;
+  width: 324px;
+  height: 26px;
+  font-size: 20px;
   color: #B8DDD0;
+  text-align: center;
   margin-bottom: 2px;
 }
 
 .hero-timer {
-  font-size: 54px;
+  width: 324px;
+  height: 62px;
+  font-size: 52px;
   color: #FFFFFF;
-  margin-bottom: 8px;
+  text-align: center;
+  margin-bottom: 6px;
 }
 
 .hero-progress {
-  width: 316px;
-  height: 10px;
+  width: 298px;
+  height: 8px;
   color: #E5B95C;
   background-color: #194537;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .hero-meta-row {
-  width: 334px;
-  height: 48px;
+  width: 320px;
+  height: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -334,19 +355,24 @@
 }
 
 .hero-time-badge {
-  font-size: 21px;
+  width: 316px;
+  height: 24px;
+  font-size: 19px;
   color: #F6DF9E;
-  margin-bottom: 2px;
+  text-align: center;
 }
 
 .hero-hijri {
-  font-size: 15px;
+  width: 316px;
+  height: 18px;
+  font-size: 14px;
   color: #9CC0B3;
+  text-align: center;
 }
 
 .hero-card-kerahat {
-  width: 368px;
-  height: 210px;
+  width: 352px;
+  height: 192px;
   border-radius: 24px;
   background-color: #3B1805;
   border-width: 2px;
@@ -355,54 +381,63 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding-left: 14px;
-  padding-right: 14px;
+  padding-left: 12px;
+  padding-right: 12px;
 }
 
 .kerahat-badge {
-  width: 220px;
-  height: 28px;
-  padding-left: 12px;
-  padding-right: 12px;
-  border-radius: 14px;
+  width: 204px;
+  height: 26px;
+  padding-left: 10px;
+  padding-right: 10px;
+  border-radius: 13px;
   background-color: #C65D07;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .kerahat-badge-text {
-  font-size: 16px;
+  font-size: 15px;
   color: #FFFFFF;
 }
 
 .kerahat-title {
-  font-size: 21px;
+  width: 324px;
+  height: 24px;
+  font-size: 19px;
   color: #FFF0A8;
-  margin-bottom: 2px;
+  text-align: center;
 }
 
 .kerahat-timer {
-  font-size: 52px;
+  width: 324px;
+  height: 58px;
+  font-size: 48px;
   color: #FFFFFF;
-  margin-bottom: 4px;
+  text-align: center;
 }
 
 .kerahat-sub {
-  font-size: 17px;
+  width: 324px;
+  height: 22px;
+  font-size: 16px;
   color: #FFD9A0;
-  margin-bottom: 4px;
+  text-align: center;
 }
 
 .kerahat-next {
-  font-size: 16px;
+  width: 324px;
+  height: 20px;
+  font-size: 15px;
   color: #E8C3A0;
+  text-align: center;
 }
 
 .mini-strip {
-  width: 368px;
-  height: 78px;
+  width: 336px;
+  height: 68px;
   border-radius: 20px;
   background-color: #101A16;
   border-width: 1px;
@@ -411,13 +446,13 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-around;
-  padding-left: 8px;
-  padding-right: 8px;
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 .mini-cell {
-  width: 110px;
-  height: 64px;
+  width: 102px;
+  height: 56px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -426,30 +461,38 @@
 
 .mini-divider {
   width: 1px;
-  height: 40px;
+  height: 36px;
   background-color: #243A32;
 }
 
 .mini-lbl {
-  font-size: 17px;
+  width: 100px;
+  height: 20px;
+  font-size: 15px;
   color: #93B0A5;
-  margin-bottom: 2px;
+  text-align: center;
 }
 
 .mini-val {
-  font-size: 23px;
+  width: 100px;
+  height: 26px;
+  font-size: 21px;
   color: #FFFFFF;
+  text-align: center;
 }
 
 .mini-val-gold {
-  font-size: 23px;
+  width: 100px;
+  height: 26px;
+  font-size: 21px;
   color: #F6DF9E;
+  text-align: center;
 }
 
 .nav-bar {
-  width: 368px;
-  height: 60px;
-  border-radius: 30px;
+  width: 296px;
+  height: 50px;
+  border-radius: 25px;
   background-color: #121C18;
   border-width: 1px;
   border-color: #223830;
@@ -457,23 +500,23 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-around;
-  padding-left: 6px;
-  padding-right: 6px;
+  padding-left: 4px;
+  padding-right: 4px;
 }
 
 .nav-btn {
-  width: 84px;
-  height: 46px;
-  border-radius: 23px;
+  width: 70px;
+  height: 40px;
+  border-radius: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .nav-btn-active {
-  width: 84px;
-  height: 46px;
-  border-radius: 23px;
+  width: 70px;
+  height: 40px;
+  border-radius: 20px;
   background-color: #0E6B4E;
   display: flex;
   align-items: center;
@@ -481,11 +524,11 @@
 }
 
 .nav-text {
-  font-size: 18px;
+  font-size: 16px;
   color: #8CA89E;
 }
 
 .nav-text-active {
-  font-size: 18px;
+  font-size: 16px;
   color: #FFFFFF;
 }

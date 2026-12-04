@@ -1,8 +1,8 @@
 /**
- * Automated Node.js verification suite for Huawei Watch Fit 4 Pro (HarmonyOS Lite Wearable).
+ * Automated Node.js verification suite for Huawei Watch Fit 4 Pro & Watch GT 5 (HarmonyOS Lite Wearable).
  * Validates all 6 calculation methods, Kerahat exit countdowns, Friday 30m reminder,
- * Qibla bearing/distance/dial geometry, 87 cities + GPS nearest-city lookup,
- * Guide topics, config.json/permissions/9 pages, and strict Lite Wearable HML/CSS/ES5 rules.
+ * 87 cities + GPS nearest-city lookup, Guide topics, config.json/permissions/8 pages,
+ * dual-screen (408x480 rect & 466x466 round) responsive CSS rules, and strict Lite Wearable HML/CSS/ES5 rules.
  */
 
 const assert = require('assert');
@@ -25,7 +25,6 @@ function loadWatchModule(relPath) {
 
 const prayerEngine = loadWatchModule('common/prayerEngine.js');
 const cities = loadWatchModule('common/cities.js');
-const qiblaEngine = loadWatchModule('common/qiblaEngine.js');
 const guideData = loadWatchModule('common/guideData.js');
 const appInfo = loadWatchModule('common/appInfo.js');
 
@@ -60,14 +59,12 @@ test('All 6 calculation methods (Diyanet, MWL, Umm al-Qura, Egypt, ISNA, Karachi
       assert(day.minutes[i] > day.minutes[i - 1], m.id + ' times strictly ordered');
     }
   }
-  // Umm al-Qura Isha is exactly +90 min after Maghrib
   const uq = prayerEngine.calculatePrayerDay(2026, 12, 3, 21.4225, 39.8262, 3, 'UMM_AL_QURA');
   assert(Math.abs((uq.minutes[5] - uq.minutes[4]) - 90) <= 1, 'Umm al-Qura Isha = Maghrib + 90m');
 });
 
 // 3. Kerahat windows (45 min) & Friday detection
 test('Kerahat windows, rollover, and Friday (Cuma) live status work accurately', () => {
-  // 2026-12-04 is a Friday!
   const fri = prayerEngine.calculatePrayerDay(2026, 12, 4, 41.0082, 28.9784, 3, 'DIYANET');
   const sat = prayerEngine.calculatePrayerDay(2026, 12, 5, 41.0082, 28.9784, 3, 'DIYANET');
 
@@ -84,7 +81,6 @@ test('Kerahat windows, rollover, and Friday (Cuma) live status work accurately',
   assert.strictEqual(stSabah.isFriday, true);
   assert(stSabah.fridayOgleRemainingSec > 0);
 
-  // 25 minutes before Friday Ogle
   const preCumaMin = fri.minutes[2] - 25;
   const fakeCuma = new Date(2026, 11, 4, Math.floor(preCumaMin / 60), preCumaMin % 60, 0);
   const stCuma = prayerEngine.evaluateLiveStatus(fri, sat, fakeCuma);
@@ -105,32 +101,7 @@ test('Cities dataset contains 87 valid cities and GPS nearest-city matcher works
   assert(nearAnk.distanceKm < 10);
 });
 
-// 5. Qibla bearing, distance, and dial geometry
-test('Qibla bearing, Kaaba distance, and watch compass dial math are accurate', () => {
-  // Istanbul -> Makkah: ~151.6 deg (GD), ~2400 km
-  const bIst = qiblaEngine.bearingDegrees(41.0193, 28.9479);
-  const dIst = qiblaEngine.distanceKm(41.0193, 28.9479);
-  assert(bIst > 149 && bIst < 154, 'Istanbul Qibla bearing: ' + bIst);
-  assert(dIst > 2350 && dIst < 2450, 'Istanbul Kaaba distance: ' + dIst);
-  assert.strictEqual(qiblaEngine.cardinalDirectionTr(bIst), 'GD');
-
-  const aligned = qiblaEngine.computeDialState(151.5, 151.6, 224);
-  assert.strictEqual(aligned.isAligned, true);
-  assert(aligned.turnText.includes('KIBLE TAMAM'));
-  assert(aligned.qiblaX.endsWith('px') && aligned.qiblaY.endsWith('px'));
-
-  const turnRight = qiblaEngine.computeDialState(100, 152, 214, 210);
-  assert.strictEqual(turnRight.isAligned, false);
-  assert(turnRight.turnText.includes('SAĞA'));
-  assert(turnRight.sunX.endsWith('px') && turnRight.sunY.endsWith('px'));
-
-  // Solar noon in Istanbul (~10:00 UTC) -> Sun is roughly due South (~170-190 deg)
-  const solNoon = qiblaEngine.solarPosition(new Date(Date.UTC(2026, 5, 21, 10, 5, 0)), 41.0193, 28.9479);
-  assert.strictEqual(solNoon.isDaylight, true);
-  assert(solNoon.azimuthDeg > 165 && solNoon.azimuthDeg < 195, 'Istanbul solar noon azimuth: ' + solNoon.azimuthDeg);
-});
-
-// 6. Guide data completeness
+// 5. Guide data completeness
 test('Offline Turkish fiqh guide contains Abdest, Namaz, and Oruc topics', () => {
   assert(guideData.GUIDE_TOPICS.length >= 9);
   const cats = new Set(guideData.GUIDE_TOPICS.map(t => t.category));
@@ -140,14 +111,13 @@ test('Offline Turkish fiqh guide contains Abdest, Namaz, and Oruc topics', () =>
   }
 });
 
-// 7. config.json, permissions, strings, all 9 pages, and PNG icons integrity
-test('config.json, permissions, strings, all 9 pages, and PNG icons are valid', () => {
+// 6. config.json, permissions, strings, all 8 live pages, and PNG icons integrity
+test('config.json, permissions, strings, all 8 pages (no kible), and PNG icons are valid', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(MAIN, 'config.json'), 'utf8'));
   const strings = JSON.parse(fs.readFileSync(path.join(MAIN, 'resources', 'base', 'element', 'string.json'), 'utf8'));
   const strNames = new Set(strings.string.map(s => s.name));
 
   assert(cfg.module.deviceType.includes('liteWearable'));
-  assert.strictEqual(cfg.module.js[0].window.designWidth, 408);
   assert.strictEqual(cfg.app.version.name, appInfo.VERSION_NAME);
   assert(appInfo.CREDIT_LINE.includes('Hasan Ali Yücel') && appInfo.CREDIT_LINE.includes(appInfo.VERSION_NAME));
   assert(strNames.has('MainAbility_label') && strNames.has('reason_vibrate') && strNames.has('reason_location'));
@@ -156,7 +126,11 @@ test('config.json, permissions, strings, all 9 pages, and PNG icons are valid', 
   assert(perms.has('ohos.permission.VIBRATE') && perms.has('ohos.permission.LOCATION'));
 
   const pages = cfg.module.js[0].pages;
-  assert.strictEqual(pages.length, 9);
+  assert.strictEqual(pages.length, 8);
+  assert(!pages.some(p => p.includes('kible')), 'kible page must be removed');
+  assert(!fs.existsSync(path.join(JS_DEFAULT, 'pages', 'kible')), 'kible directory must be deleted');
+  assert(!fs.existsSync(path.join(JS_DEFAULT, 'common', 'qiblaEngine.js')), 'qiblaEngine.js must be deleted');
+
   for (const p of pages) {
     for (const ext of ['.hml', '.css', '.js']) {
       const f = path.join(JS_DEFAULT, p + ext);
@@ -173,9 +147,9 @@ test('config.json, permissions, strings, all 9 pages, and PNG icons are valid', 
   }
 });
 
-// 8. Static linter for Lite Wearable HML, CSS, and JerryScript ES5 safety across all 9 pages
-test('All 9 pages strictly conform to HarmonyOS Lite Wearable HML/CSS/ES5 rules', () => {
-  const pages = ['index', 'vakitler', 'kible', 'menu', 'tesbih', 'kaza', 'rehber', 'sehir', 'ayarlar'];
+// 7. Static linter for Lite Wearable HML, CSS, ES5, and dual-screen (Fit 4 Pro + GT 5 round) rules
+test('All 8 pages strictly conform to Lite Wearable and dual-watch (Fit 4 Pro + GT 5) rules', () => {
+  const pages = ['index', 'vakitler', 'tesbih', 'menu', 'kaza', 'rehber', 'sehir', 'ayarlar'];
   for (const p of pages) {
     const hml = fs.readFileSync(path.join(JS_DEFAULT, 'pages', p, p + '.hml'), 'utf8');
     const css = fs.readFileSync(path.join(JS_DEFAULT, 'pages', p, p + '.css'), 'utf8');
@@ -184,9 +158,19 @@ test('All 9 pages strictly conform to HarmonyOS Lite Wearable HML/CSS/ES5 rules'
     assert(!/<(span|button|table|svg|p)\b/i.test(hml), 'Forbidden HTML tag in ' + p + '.hml');
     assert(!/class="\{\{[^"]*\?/.test(hml), 'Ternary inside class attr forbidden: ' + p + '.hml');
     assert(!/\{\{[^}]*\?[^}]*:/.test(hml), 'Ternary inside HML mustache forbidden: ' + p + '.hml');
+    assert(!/goKible|pages\/kible/i.test(hml + js), 'Dangling kible route reference in ' + p);
     assert(!/\b(gap|box-shadow|linear-gradient|grid-template)\s*:/i.test(css), 'Unsupported CSS property in ' + p + '.css');
     assert(!/\b(const|let)\s+[A-Za-z_$]/.test(js), 'Use ES5 var for JerryScript in ' + p + '.js');
     assert(!/=>/.test(js), 'Avoid arrow functions for JerryScript in ' + p + '.js');
+
+    // Dual-screen (408x480 & 466x466 round): .root must fill 100%x100% and .nav-bar must fit round bezel (<= 304px)
+    const rootMatch = css.match(/\.root\s*\{([^}]+)\}/);
+    assert(rootMatch && /width\s*:\s*100%/.test(rootMatch[1]) && /height\s*:\s*100%/.test(rootMatch[1]),
+      '.root must be 100%x100% for dual-watch centering in ' + p + '.css');
+    const navMatch = css.match(/\.nav-bar\s*\{([^}]+)\}/);
+    assert(navMatch, 'Missing .nav-bar in ' + p + '.css');
+    const navW = parseInt((navMatch[1].match(/width\s*:\s*(\d+)px/) || [])[1], 10);
+    assert(navW > 0 && navW <= 304, '.nav-bar width must be <= 304px for Watch GT 5 round bezel in ' + p + '.css (got ' + navW + ')');
 
     // Lite Wearable ace_engine_lite collapses flex containers without explicit width & height to 0px
     const ruleRe = /(\.[a-zA-Z0-9_-]+)\s*\{([^}]+)\}/g;
@@ -202,7 +186,7 @@ test('All 9 pages strictly conform to HarmonyOS Lite Wearable HML/CSS/ES5 rules'
   }
 });
 
-// 9. Watch 15m / 5m / Friday 30m / Kerahat milestone detection & settings toggles
+// 8. Watch 15m / 5m / Friday 30m / Kerahat milestone detection & settings toggles
 test('watchAlert triggers 15m, 5m, Friday 30m, and Kerahat alerts and respects toggles', () => {
   const alertSrc = fs.readFileSync(path.join(JS_DEFAULT, 'common', 'watchAlert.js'), 'utf8')
     .replace(/import\s+vibrator[^;]+;\s*/, 'var vibrator = { vibrate: function(){} };\n')
@@ -214,9 +198,7 @@ test('watchAlert triggers 15m, 5m, Friday 30m, and Kerahat alerts and respects t
 
   const fired = {};
   const st15 = { nextIndex: 2, isTomorrow: false, isFriday: false, fridayOgleRemainingSec: -1, nextName: 'Öğle', nextTimeText: '13:00', remainingSec: 890, activeKerahat: null };
-  // Disabled via settings -> returns null
   assert.strictEqual(watchAlert.detectAlertMilestone(st15, '2026-12-03', fired, { warn15: false }), null);
-  // Enabled -> fires once
   const m15 = watchAlert.detectAlertMilestone(st15, '2026-12-03', fired, { warn15: true });
   assert(m15 && m15.kind === 'WARN15');
   fired[m15.key] = true;

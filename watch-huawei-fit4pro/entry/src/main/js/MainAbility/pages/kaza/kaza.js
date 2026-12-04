@@ -153,8 +153,8 @@ export default {
     router.replace({ uri: 'pages/vakitler/vakitler' });
   },
 
-  goKible: function () {
-    router.replace({ uri: 'pages/kible/kible' });
+  goTesbih: function () {
+    router.replace({ uri: 'pages/tesbih/tesbih' });
   },
 
   goMenu: function () {

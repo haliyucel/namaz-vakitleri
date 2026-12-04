@@ -331,9 +331,9 @@ export default {
     router.replace({ uri: 'pages/vakitler/vakitler' });
   },
 
-  goKible: function () {
+  goTesbih: function () {
     this.stopTicker();
-    router.replace({ uri: 'pages/kible/kible' });
+    router.replace({ uri: 'pages/tesbih/tesbih' });
   },
 
   goMenu: function () {

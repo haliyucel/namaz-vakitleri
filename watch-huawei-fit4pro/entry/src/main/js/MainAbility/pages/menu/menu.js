@@ -36,7 +36,7 @@ export default {
 
   handleSwipe: function (e) {
     if (e.direction === 'right') {
-      this.goKible();
+      this.goTesbih();
     }
   },
 
@@ -46,10 +46,6 @@ export default {
 
   goVakitler: function () {
     router.replace({ uri: 'pages/vakitler/vakitler' });
-  },
-
-  goKible: function () {
-    router.replace({ uri: 'pages/kible/kible' });
   },
 
   goTesbih: function () {

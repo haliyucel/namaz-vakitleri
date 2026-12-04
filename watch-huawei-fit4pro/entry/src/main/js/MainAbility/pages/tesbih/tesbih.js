@@ -87,6 +87,8 @@ export default {
 
   handleSwipe: function (e) {
     if (e.direction === 'right') {
+      this.goVakitler();
+    } else if (e.direction === 'left') {
       this.goMenu();
     }
   },
@@ -97,10 +99,6 @@ export default {
 
   goVakitler: function () {
     router.replace({ uri: 'pages/vakitler/vakitler' });
-  },
-
-  goKible: function () {
-    router.replace({ uri: 'pages/kible/kible' });
   },
 
   goMenu: function () {

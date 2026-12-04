@@ -138,7 +138,7 @@ export default {
     if (e.direction === 'right') {
       this.goIndex();
     } else if (e.direction === 'left') {
-      this.goKible();
+      this.goTesbih();
     }
   },
 
@@ -155,9 +155,9 @@ export default {
     });
   },
 
-  goKible: function () {
+  goTesbih: function () {
     this.stopTicker();
-    router.replace({ uri: 'pages/kible/kible' });
+    router.replace({ uri: 'pages/tesbih/tesbih' });
   },
 
   goMenu: function () {
