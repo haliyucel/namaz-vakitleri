@@ -11,8 +11,8 @@ android {
         applicationId = "com.namazvakti.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 16
-        versionName = "1.1.2"
+        versionCode = 17
+        versionName = "1.1.3"
     }
 
     signingConfigs {

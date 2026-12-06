@@ -190,33 +190,60 @@ class LocationRepository(private val context: Context) {
         )
     }
 
+    /**
+     * Fast live coordinate acquisition (Fused -> Network -> GPS -> freshest LastKnown)
+     * for Nearby Mosques without altering the user's saved prayer-time city.
+     */
+    @SuppressLint("MissingPermission")
+    suspend fun acquireLiveCoordinates(): Result<Pair<Double, Double>> = withContext(Dispatchers.IO) {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return@withContext Result.failure(IllegalStateException("Konum servisi kullanılamıyor."))
+        val loc = acquireBestLocation(lm)
+            ?: return@withContext Result.failure(
+                IllegalStateException("Canlı konum alınamadı. Telefonun Konum (GPS) ayarının açık olduğundan emin olun.")
+            )
+        Result.success(loc.latitude to loc.longitude)
+    }
+
     @SuppressLint("MissingPermission")
     private suspend fun acquireBestLocation(lm: LocationManager): Location? {
-        val providers = listOf(
-            LocationManager.GPS_PROVIDER,
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.PASSIVE_PROVIDER
-        ).filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+        // Order providers for fast indoor + outdoor lock: FUSED (Android 12+) -> NETWORK -> GPS
+        val orderedProviders = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(LocationManager.FUSED_PROVIDER)
+            }
+            add(LocationManager.NETWORK_PROVIDER)
+            add(LocationManager.GPS_PROVIDER)
+        }.filter { provider ->
+            runCatching { lm.isProviderEnabled(provider) }.getOrDefault(false)
+        }
 
-        // Try fresh single fix first (with 9s timeout)
-        val activeProvider = providers.firstOrNull { it != LocationManager.PASSIVE_PROVIDER }
-        if (activeProvider != null) {
-            val fresh = withTimeoutOrNull(9_000L) {
-                requestSingleFix(lm, activeProvider)
+        // First check if a very fresh (< 2 min) lastKnownLocation already exists for instant responsiveness
+        val allProviders = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+            add(LocationManager.GPS_PROVIDER)
+            add(LocationManager.NETWORK_PROVIDER)
+            add(LocationManager.PASSIVE_PROVIDER)
+        }
+        val lastKnown = allProviders.mapNotNull { provider ->
+            runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+        }.maxByOrNull { it.time }
+
+        val nowMs = System.currentTimeMillis()
+        if (lastKnown != null && (nowMs - lastKnown.time) in 0L..90_000L && lastKnown.accuracy <= 150f) {
+            return lastKnown
+        }
+
+        // Try each enabled active provider with a short timeout so indoor devices never hang 9s on GPS-only
+        for (provider in orderedProviders) {
+            val timeoutMs = if (provider == LocationManager.GPS_PROVIDER) 5_000L else 3_500L
+            val fresh = withTimeoutOrNull(timeoutMs) {
+                requestSingleFix(lm, provider)
             }
             if (fresh != null) return fresh
         }
 
-        // Fallback to best recent lastKnownLocation across all enabled providers
-        val candidates = listOf(
-            LocationManager.GPS_PROVIDER,
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.PASSIVE_PROVIDER
-        ).mapNotNull { provider ->
-            runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
-        }
-
-        return candidates.maxByOrNull { it.time }
+        return lastKnown
     }
 
     @SuppressLint("MissingPermission")

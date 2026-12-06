@@ -3,6 +3,7 @@ package com.namazvakti.app.ui.screens
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,9 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,8 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.namazvakti.app.data.PrayerTimesRepository
 import com.namazvakti.app.domain.HijriCalendarConverter
 import com.namazvakti.app.model.AppSettings
@@ -144,23 +145,22 @@ fun ImsakiyeDialog(
         }
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    BackHandler(onBack = onDismiss)
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Header Bar
-                Surface(color = EmeraldDeep) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Header Bar with proper statusBarsPadding
+            Surface(color = EmeraldDeep) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -203,12 +203,24 @@ fun ImsakiyeDialog(
                                 FilterChip(
                                     selected = !ramadanMode,
                                     onClick = { ramadanMode = false },
-                                    label = { Text("Aylık") }
+                                    label = { Text("Aylık") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = Color.White.copy(alpha = 0.14f),
+                                        labelColor = Color.White,
+                                        selectedContainerColor = Color.White,
+                                        selectedLabelColor = EmeraldDeep
+                                    )
                                 )
                                 FilterChip(
                                     selected = ramadanMode,
                                     onClick = { ramadanMode = true },
-                                    label = { Text("Ramazan") }
+                                    label = { Text("Ramazan") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = Color.White.copy(alpha = 0.14f),
+                                        labelColor = Color.White,
+                                        selectedContainerColor = Color.White,
+                                        selectedLabelColor = EmeraldDeep
+                                    )
                                 )
                             }
 
@@ -280,9 +292,11 @@ fun ImsakiyeDialog(
 
                 HorizontalDivider()
 
-                // 30-day timetable rows
+                // 30-day timetable rows with proper navigationBarsPadding
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navigationBarsPadding(),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     itemsIndexed(days) { index, day ->
@@ -341,5 +355,4 @@ fun ImsakiyeDialog(
                 }
             }
         }
-    }
 }

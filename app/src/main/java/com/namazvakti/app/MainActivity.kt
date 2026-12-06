@@ -392,7 +392,25 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
         Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
     }
 
-    Scaffold(
+    when {
+        showImsakiyeDialog -> {
+            ImsakiyeDialog(
+                settings = settings,
+                prayerTimesRepository = app.prayerTimesRepository,
+                onDismiss = { showImsakiyeDialog = false }
+            )
+        }
+
+        showNearbyMosquesDialog -> {
+            NearbyMosquesDialog(
+                location = settings.location,
+                locationRepository = app.locationRepository,
+                mosquesRepository = app.nearbyMosquesRepository,
+                onDismiss = { showNearbyMosquesDialog = false }
+            )
+        }
+
+        else -> Scaffold(
         bottomBar = {
             NavigationBar {
                 AppTab.entries.forEachIndexed { idx, tab ->
@@ -511,23 +529,6 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
             }
         }
     }
-
-    if (showImsakiyeDialog) {
-        ImsakiyeDialog(
-            settings = settings,
-            prayerTimesRepository = app.prayerTimesRepository,
-            onDismiss = { showImsakiyeDialog = false }
-        )
-    }
-
-    if (showNearbyMosquesDialog) {
-        NearbyMosquesDialog(
-            location = settings.location,
-            mosquesRepository = app.nearbyMosquesRepository,
-            isDetectingGps = isDetectingGps,
-            onRequestGpsRefresh = { requestGpsLocation() },
-            onDismiss = { showNearbyMosquesDialog = false }
-        )
     }
 
     if (showInstallPermissionDialog && updateState.availableRelease != null) {

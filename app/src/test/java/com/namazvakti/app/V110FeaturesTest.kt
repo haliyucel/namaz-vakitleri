@@ -282,12 +282,30 @@ class V110FeaturesTest {
         val parsedOsm = NearbyMosquesRepository.parseOverpassResponse(overpassJson, originLat, originLon, 2000)
         assertEquals(2, parsedOsm.size)
 
+        val photonJson = """
+            {
+              "features": [
+                {
+                  "geometry": {"coordinates": [33.77103, 41.37988]},
+                  "properties": {"osm_id": 301, "osm_key": "amenity", "osm_value": "place_of_worship", "name": "Honsalar Camii", "district": "Honsalar", "city": "Kastamonu"}
+                },
+                {
+                  "geometry": {"coordinates": [33.77120, 41.37990]},
+                  "properties": {"osm_id": 302, "osm_key": "highway", "osm_value": "residential", "name": "Cami Caddesi"}
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsedPhoton = NearbyMosquesRepository.parsePhotonResponse(photonJson, originLat, originLon, 2000)
+        assertEquals(1, parsedPhoton.size)
+        assertEquals("Honsalar Camii", parsedPhoton.first().name)
+
         // Merging deduplicates the overlapping 5m entry and keeps the named Nasrullah Camii
-        val merged = NearbyMosquesRepository.deduplicateAndSort(parsedNom + parsedOsm, 2000)
-        assertEquals(2, merged.size)
+        val merged = NearbyMosquesRepository.deduplicateAndSort(parsedNom + parsedOsm + parsedPhoton, 2000)
+        assertEquals(3, merged.size)
         assertEquals("Nasrullah Camii", merged[0].name)
-        assertEquals("İsmail Bey Camii", merged[1].name)
         assertTrue(merged[0].distanceMeters <= merged[1].distanceMeters)
+        assertTrue(merged[1].distanceMeters <= merged[2].distanceMeters)
 
         // Web Mercator round-trip precision
         val (tx, ty) = OsmTileMath.latLonToTileFractional(41.37728, 33.77522, 15)
