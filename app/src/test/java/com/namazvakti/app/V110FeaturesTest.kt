@@ -1,6 +1,9 @@
 package com.namazvakti.app
 
 import com.namazvakti.app.data.IslamicLibraryData
+import com.namazvakti.app.data.NearbyMosque
+import com.namazvakti.app.data.NearbyMosquesRepository
+import com.namazvakti.app.data.OsmTileMath
 import com.namazvakti.app.domain.HijriCalendarConverter
 import com.namazvakti.app.domain.NisapBasis
 import com.namazvakti.app.domain.PrayerTimeCalculator
@@ -218,5 +221,78 @@ class V110FeaturesTest {
         val s4 = s3.withWarn15ForPrayer(PrayerType.IMSAK, true)
         assertTrue(s4.warn15MinEnabled)
         assertTrue(s4.isWarn15EnabledFor(PrayerType.IMSAK))
+    }
+
+    @Test
+    fun nearbyMosquesParsingDistanceDeduplicationAndTileProjection() {
+        val originLat = 41.3800
+        val originLon = 33.7760
+
+        val nominatimJson = """
+            [
+              {
+                "place_id": "101",
+                "lat": "41.37728",
+                "lon": "33.77522",
+                "category": "amenity",
+                "type": "place_of_worship",
+                "name": "Nasrullah Camii",
+                "display_name": "Nasrullah Camii, Hepkebirler Mahallesi, Kastamonu",
+                "address": {"neighbourhood": "Hepkebirler", "road": "Nasrullah Meydanı", "town": "Kastamonu"}
+              },
+              {
+                "place_id": "102",
+                "lat": "41.38380",
+                "lon": "33.77763",
+                "category": "highway",
+                "type": "residential",
+                "name": "Cami Sokak",
+                "display_name": "Cami Sokak, Kastamonu"
+              }
+            ]
+        """.trimIndent()
+
+        val parsedNom = NearbyMosquesRepository.parseNominatimResponse(nominatimJson, originLat, originLon, 2000)
+        assertEquals(1, parsedNom.size)
+        assertEquals("Nasrullah Camii", parsedNom.first().name)
+        assertTrue(parsedNom.first().address.contains("Hepkebirler"))
+        assertTrue(parsedNom.first().distanceMeters in 250..400)
+        assertTrue(parsedNom.first().walkingMinutes >= 3)
+
+        val overpassJson = """
+            {
+              "elements": [
+                {
+                  "type": "way",
+                  "id": 201,
+                  "center": {"lat": 41.37730, "lon": 33.77520},
+                  "tags": {"name": "Cami / Mescit"}
+                },
+                {
+                  "type": "node",
+                  "id": 202,
+                  "lat": 41.38380,
+                  "lon": 33.77763,
+                  "tags": {"name": "İsmail Bey Camii", "addr:neighbourhood": "İsmailbey"}
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsedOsm = NearbyMosquesRepository.parseOverpassResponse(overpassJson, originLat, originLon, 2000)
+        assertEquals(2, parsedOsm.size)
+
+        // Merging deduplicates the overlapping 5m entry and keeps the named Nasrullah Camii
+        val merged = NearbyMosquesRepository.deduplicateAndSort(parsedNom + parsedOsm, 2000)
+        assertEquals(2, merged.size)
+        assertEquals("Nasrullah Camii", merged[0].name)
+        assertEquals("İsmail Bey Camii", merged[1].name)
+        assertTrue(merged[0].distanceMeters <= merged[1].distanceMeters)
+
+        // Web Mercator round-trip precision
+        val (tx, ty) = OsmTileMath.latLonToTileFractional(41.37728, 33.77522, 15)
+        val (rLat, rLon) = OsmTileMath.tileFractionalToLatLon(tx, ty, 15)
+        assertEquals(41.37728, rLat, 0.0001)
+        assertEquals(33.77522, rLon, 0.0001)
     }
 }

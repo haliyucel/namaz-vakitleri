@@ -56,6 +56,7 @@ import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.service.AdhanPlaybackService
 import com.namazvakti.app.ui.screens.ImsakiyeDialog
 import com.namazvakti.app.ui.screens.LocationScreen
+import com.namazvakti.app.ui.screens.NearbyMosquesDialog
 import com.namazvakti.app.ui.screens.PermissionSummary
 import com.namazvakti.app.ui.screens.PrayerTimesScreen
 import com.namazvakti.app.ui.screens.QiblaScreen
@@ -113,6 +114,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
     var updateState by remember { mutableStateOf(UpdateUiState()) }
     var showInstallPermissionDialog by remember { mutableStateOf(false) }
     var showImsakiyeDialog by remember { mutableStateOf(false) }
+    var showNearbyMosquesDialog by remember { mutableStateOf(false) }
 
     fun installDownloadedApk(apkPath: String) {
         val file = File(apkPath)
@@ -430,6 +432,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                     onOpenLocationPicker = { selectedTab = AppTab.LOCATION.ordinal },
                     onRefresh = { syncOnlinePrayers(forceRefresh = true) },
                     onOpenImsakiye = { showImsakiyeDialog = true },
+                    onOpenNearbyMosques = { showNearbyMosquesDialog = true },
                     onToggleFastingMode = { enabled ->
                         updateAndReschedule { it.copy(ramadanFastingModeEnabled = enabled) }
                     },
@@ -465,7 +468,8 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                         updateAndReschedule { it.copy(location = loc) }
                         Toast.makeText(activity, "Konum seçildi: ${loc.displayTitle}", Toast.LENGTH_SHORT).show()
                         selectedTab = AppTab.TIMES.ordinal
-                    }
+                    },
+                    onOpenNearbyMosques = { showNearbyMosquesDialog = true }
                 )
 
                 AppTab.QIBLA -> QiblaScreen(location = settings.location)
@@ -473,7 +477,8 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                 AppTab.REHBER -> RehberScreen(
                     kazaRepository = app.kazaRepository,
                     location = settings.location,
-                    onOpenImsakiye = { showImsakiyeDialog = true }
+                    onOpenImsakiye = { showImsakiyeDialog = true },
+                    onOpenNearbyMosques = { showNearbyMosquesDialog = true }
                 )
 
                 AppTab.SETTINGS -> SettingsScreen(
@@ -512,6 +517,16 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
             settings = settings,
             prayerTimesRepository = app.prayerTimesRepository,
             onDismiss = { showImsakiyeDialog = false }
+        )
+    }
+
+    if (showNearbyMosquesDialog) {
+        NearbyMosquesDialog(
+            location = settings.location,
+            mosquesRepository = app.nearbyMosquesRepository,
+            isDetectingGps = isDetectingGps,
+            onRequestGpsRefresh = { requestGpsLocation() },
+            onDismiss = { showNearbyMosquesDialog = false }
         )
     }
 

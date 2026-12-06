@@ -6,6 +6,7 @@ import com.namazvakti.app.alarm.NotificationChannels
 import com.namazvakti.app.alarm.PrayerAlarmScheduler
 import com.namazvakti.app.data.KazaRepository
 import com.namazvakti.app.data.LocationRepository
+import com.namazvakti.app.data.NearbyMosquesRepository
 import com.namazvakti.app.data.PrayerTimesRepository
 import com.namazvakti.app.data.SettingsRepository
 import com.namazvakti.app.widget.PrayerWidgetProvider
@@ -20,6 +21,8 @@ class NamazApp : Application() {
         private set
     lateinit var kazaRepository: KazaRepository
         private set
+    lateinit var nearbyMosquesRepository: NearbyMosquesRepository
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -28,6 +31,7 @@ class NamazApp : Application() {
         locationRepository = LocationRepository(this)
         prayerTimesRepository = PrayerTimesRepository(this)
         kazaRepository = KazaRepository(this)
+        nearbyMosquesRepository = NearbyMosquesRepository(this)
 
         AutoSilentManager.syncState(this)
         PrayerAlarmScheduler.rescheduleAll(

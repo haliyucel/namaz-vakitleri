@@ -104,7 +104,8 @@ import kotlin.math.roundToInt
 fun RehberScreen(
     kazaRepository: KazaRepository,
     location: LocationInfo,
-    onOpenImsakiye: () -> Unit
+    onOpenImsakiye: () -> Unit,
+    onOpenNearbyMosques: () -> Unit
 ) {
     var subTab by remember { mutableIntStateOf(0) } // 0 = Kaza, 1 = Dualar, 2 = Bilgiler & Tesbih, 3 = Araçlar
     val kazaState by kazaRepository.state.collectAsState()
@@ -146,7 +147,8 @@ fun RehberScreen(
             )
             3 -> IslamicToolsTab(
                 location = location,
-                onOpenImsakiye = onOpenImsakiye
+                onOpenImsakiye = onOpenImsakiye,
+                onOpenNearbyMosques = onOpenNearbyMosques
             )
         }
     }

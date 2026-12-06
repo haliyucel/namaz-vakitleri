@@ -117,6 +117,7 @@ fun PrayerTimesScreen(
     onOpenLocationPicker: () -> Unit,
     onRefresh: () -> Unit,
     onOpenImsakiye: () -> Unit,
+    onOpenNearbyMosques: () -> Unit,
     onToggleFastingMode: (Boolean) -> Unit,
     onInstallDownloadedUpdate: () -> Unit,
     onStopAdhan: () -> Unit,
@@ -237,7 +238,7 @@ fun PrayerTimesScreen(
                     icon = Icons.Rounded.Mosque,
                     label = "Yakın Camiler",
                     active = false,
-                    onClick = { openNearbyMosquesMap(context, settings.location) }
+                    onClick = onOpenNearbyMosques
                 )
             }
         }

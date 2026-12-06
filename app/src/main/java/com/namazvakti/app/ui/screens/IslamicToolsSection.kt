@@ -49,7 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -74,9 +73,9 @@ import java.util.Locale
 @Composable
 fun IslamicToolsTab(
     location: LocationInfo,
-    onOpenImsakiye: () -> Unit
+    onOpenImsakiye: () -> Unit,
+    onOpenNearbyMosques: () -> Unit
 ) {
-    val context = LocalContext.current
     val trLocale = remember { Locale("tr", "TR") }
 
     // Zekat state
@@ -150,7 +149,7 @@ fun IslamicToolsTab(
                     Text("Aylık İmsakiye", maxLines = 1)
                 }
                 FilledTonalButton(
-                    onClick = { openNearbyMosquesMap(context, location) },
+                    onClick = onOpenNearbyMosques,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp)
                 ) {

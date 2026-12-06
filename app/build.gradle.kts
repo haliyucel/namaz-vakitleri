@@ -11,8 +11,8 @@ android {
         applicationId = "com.namazvakti.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.1.1"
+        versionCode = 16
+        versionName = "1.1.2"
     }
 
     signingConfigs {
@@ -71,4 +71,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
