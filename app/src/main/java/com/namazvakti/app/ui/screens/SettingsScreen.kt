@@ -1,5 +1,13 @@
 package com.namazvakti.app.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,15 +19,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
@@ -41,6 +56,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -60,8 +76,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.namazvakti.app.BuildConfig
+import com.namazvakti.app.data.ReleaseNotesData
 import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.model.CalculationMethod
 import com.namazvakti.app.model.PrayerDay
@@ -94,8 +113,11 @@ fun SettingsScreen(
     onTestAutoSilent15Sec: () -> Unit,
     onAddHomeWidget: () -> Unit
 ) {
+    val context = LocalContext.current
     var editingSilentTarget by remember { mutableStateOf<SilentEditTarget?>(null) }
     var showSabahDelayPicker by remember { mutableStateOf(false) }
+    var showReleaseNotesDialog by remember { mutableStateOf(false) }
+    var showFeedbackDialog by remember { mutableStateOf(false) }
 
     val timeFmt = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val todayImsakStr = todayPrayers.zonedDateTime(PrayerType.IMSAK).toLocalTime().format(timeFmt)
@@ -813,6 +835,96 @@ fun SettingsScreen(
                 }
             }
         }
+
+        // 6. Sürüm Notları & Öneri / İstek Gönderme
+        item {
+            val latestEntry = ReleaseNotesData.entries.first()
+            SettingsSectionCard(
+                icon = Icons.Rounded.NewReleases,
+                title = "Sürüm Notları ve İstek Gönder"
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Mevcut Sürüm: v${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "Yapımcı: ${ReleaseNotesData.DEVELOPER_NAME} • ${latestEntry.date}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "${latestEntry.version} — ${latestEntry.title}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(4.dp))
+                latestEntry.changes.forEach { bullet ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "• ",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = bullet,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showReleaseNotesDialog = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Tüm Sürümler", maxLines = 1)
+                    }
+                    Button(
+                        onClick = { showFeedbackDialog = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("İstek Gönder", maxLines = 1)
+                    }
+                }
+            }
+        }
     }
 
     val activeEdit = editingSilentTarget
@@ -881,6 +993,259 @@ fun SettingsScreen(
                 showSabahDelayPicker = false
             }
         )
+    }
+
+    if (showReleaseNotesDialog) {
+        ReleaseNotesHistoryDialog(
+            onDismiss = { showReleaseNotesDialog = false },
+            onOpenFeedback = {
+                showReleaseNotesDialog = false
+                showFeedbackDialog = true
+            }
+        )
+    }
+
+    if (showFeedbackDialog) {
+        FeedbackRequestDialog(
+            locationTitle = settings.location.displayTitle,
+            onDismiss = { showFeedbackDialog = false },
+            onSend = { category, senderName, message ->
+                showFeedbackDialog = false
+                sendFeedbackEmail(
+                    context = context,
+                    category = category,
+                    senderName = senderName,
+                    message = message,
+                    locationTitle = settings.location.displayTitle
+                )
+            }
+        )
+    }
+}
+
+@Composable
+private fun ReleaseNotesHistoryDialog(
+    onDismiss: () -> Unit,
+    onOpenFeedback: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("Sürüm Notları", fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Tüm detaylı değişiklik geçmişi (v${BuildConfig.VERSION_NAME})",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 430.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ReleaseNotesData.entries.forEachIndexed { idx, entry ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (idx == 0) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = if (idx == 0) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = entry.version,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = entry.date,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Text(
+                                text = entry.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            entry.changes.forEach { change ->
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = "• ",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = change,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text("Kapat")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onOpenFeedback) {
+                Text("İstek Gönder")
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FeedbackRequestDialog(
+    locationTitle: String,
+    onDismiss: () -> Unit,
+    onSend: (category: String, senderName: String, message: String) -> Unit
+) {
+    val categories = listOf("Yeni Özellik", "Hata Bildirimi", "Öneri / Görüş")
+    var selectedCategory by remember { mutableStateOf(categories.first()) }
+    var senderName by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Öneri / İstek Gönder", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "İsteğiniz ${ReleaseNotesData.DEVELOPER_NAME} (${ReleaseNotesData.DEVELOPER_EMAIL}) adresine hazır e-posta olarak açılır.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    categories.forEach { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = cat },
+                            label = { Text(cat, style = MaterialTheme.typography.labelMedium) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = senderName,
+                    onValueChange = { senderName = it.take(50) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    label = { Text("Adınız (isteğe bağlı)") }
+                )
+                OutlinedTextField(
+                    value = message,
+                    onValueChange = { message = it.take(1000) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 110.dp),
+                    minLines = 3,
+                    maxLines = 6,
+                    shape = RoundedCornerShape(12.dp),
+                    label = { Text("İstek, öneri veya hata açıklaması") },
+                    placeholder = { Text("Eklenmesini istediğiniz özelliği veya karşılaştığınız durumu yazın...") }
+                )
+                Text(
+                    text = "Otomatik eklenecek bilgi: Sürüm v${BuildConfig.VERSION_NAME}, $locationTitle, ${Build.MANUFACTURER} ${Build.MODEL}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSend(selectedCategory, senderName.trim(), message.trim()) },
+                enabled = message.trim().length >= 3
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("E-posta Gönder")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("İptal")
+            }
+        }
+    )
+}
+
+private fun sendFeedbackEmail(
+    context: Context,
+    category: String,
+    senderName: String,
+    message: String,
+    locationTitle: String
+) {
+    val subject = "[Namaz Vakitleri v${BuildConfig.VERSION_NAME}] $category"
+    val body = buildString {
+        if (senderName.isNotBlank()) {
+            appendLine("Gönderen: $senderName")
+        }
+        appendLine("Kategori: $category")
+        appendLine()
+        appendLine(message)
+        appendLine()
+        appendLine("---")
+        appendLine("Uygulama Sürümü: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+        appendLine("Seçili Konum: $locationTitle")
+        appendLine("Cihaz: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
+    }
+
+    val mailtoUri = Uri.parse(
+        "mailto:${Uri.encode(ReleaseNotesData.DEVELOPER_EMAIL)}" +
+            "?subject=${Uri.encode(subject)}" +
+            "&body=${Uri.encode(body)}"
+    )
+    val emailIntent = Intent(Intent.ACTION_SENDTO, mailtoUri).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    runCatching {
+        context.startActivity(emailIntent)
+    }.onFailure {
+        val fallbackIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "message/rfc822"
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(ReleaseNotesData.DEVELOPER_EMAIL))
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(fallbackIntent, "E-posta ile Gönder"))
+        }.onFailure {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cm?.setPrimaryClip(ClipData.newPlainText("İstek", "$subject\n\n$body"))
+            Toast.makeText(
+                context,
+                "E-posta uygulaması bulunamadı. Mesaj panoya kopyalandı; ${ReleaseNotesData.DEVELOPER_EMAIL} adresine gönderebilirsiniz.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 }
 

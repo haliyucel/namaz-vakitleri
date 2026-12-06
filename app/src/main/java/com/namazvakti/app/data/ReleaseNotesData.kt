@@ -1,0 +1,109 @@
+package com.namazvakti.app.data
+
+data class ReleaseNoteEntry(
+    val version: String,
+    val date: String,
+    val title: String,
+    val changes: List<String>
+)
+
+/**
+ * Curated offline changelog & developer feedback contact info displayed inside Settings.
+ */
+object ReleaseNotesData {
+
+    const val DEVELOPER_EMAIL = "haliyucel@gmail.com"
+    const val DEVELOPER_NAME = "Hasan Ali Yücel"
+
+    val entries: List<ReleaseNoteEntry> = listOf(
+        ReleaseNoteEntry(
+            version = "v1.1.4",
+            date = "06.12.2026",
+            title = "Sürüm Notları ve Öneri / İstek Gönderme",
+            changes = listOf(
+                "Ayarlar ekranına detaylı Sürüm Notları bölümü eklendi; tüm sürümlerdeki yenilik ve düzeltmeler tek yerden okunabilir.",
+                "Ayarlar ekranına Öneri / İstek Gönder formu eklendi; yeni özellik isteği, hata bildirimi veya görüşleriniz sürüm ve cihaz bilgisiyle birlikte tek tuşla geliştiriciye e-posta olarak iletilir."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.1.3",
+            date = "06.12.2026",
+            title = "Yakındaki Camiler Liste Görünümü ve Hızlı GPS",
+            changes = listOf(
+                "Yakındaki Camiler ekranı sade ve ferah tam ekran liste görünümüne geçirildi.",
+                "Bina içinde hızlı konum bulma için Fused → Ağ → GPS sıralaması ve otomatik yarıçap genişletme (1–10 km) eklendi.",
+                "Listeden cami seçip alttaki Git butonuna basınca doğrudan Google Haritalar'da o cami hedef olarak açılarak yol tarifi başlatılır.",
+                "Yakındaki Camiler ve İmsakiye ekranlarında üst durum çubuğu ve alt gezinme çubuğu çakışmaları tamamen giderildi."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.1.1",
+            date = "06.12.2026",
+            title = "Sabah Ezanı Zamanlaması ve Vakit Bazlı 15/5 dk Uyarıları",
+            changes = listOf(
+                "Sabah Ezanı Zamanlaması eklendi: Türkiye Diyanet cami usulü (Ramazan dışı Güneş'ten 1 saat önce, Ramazan'da İmsak'ta) veya İmsak'tan 0–90 dk sonra 1 dakikalık ince ayar seçilebilir.",
+                "Sabah ezanı, sabah ezanı öncesi 15/5 dk uyarıları ve sabah otomatik sessiz modu ayarlanan saate göre çalışır; İmsak vakti ve Sahur sayacı gerçek İmsak saatinde kalır.",
+                "İmsak, Güneş, Öğle, İkindi, Akşam ve Yatsı vakitlerinin her biri için 15 dk ve 5 dk uyarıları ayrı ayrı açılıp kapatılabilir."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.1.0",
+            date = "06.12.2026",
+            title = "Kapsamlı İslami Özellik Paketi",
+            changes = listOf(
+                "Aylık ve 30 günlük Ramazan İmsakiyesi, ana ekranda canlı İftar / Sahur sayacı ve İmsak öncesi Sahur uyanma alarmı eklendi.",
+                "Rehber → Dualar sekmesine Arapça, Türkçe okunuş ve Diyanet mealli Namaz Duaları, Kısa Sureler, vakte göre Namaz Tesbihatı, Sabah-Akşam Zikirleri ve aranabilir 99 Esmaü'l-Hüsna eklendi.",
+                "Ana ekrana her gün otomatik yenilenen Günün Ayeti / Hadisi / Duası kartı ve tek tuşla paylaşım eklendi.",
+                "2026–2028 Diyanet takvimine göre kandil ve mübarek günlerden 1 gün önce akşam 20:00 hatırlatması eklendi.",
+                "Rehber → Araçlar sekmesine Zekât (80,18 gr altın / 561,2 gr gümüş nisabı) & Fitre hesaplayıcı ve çift yönlü Hicri ↔ Miladi tarih çevirici eklendi.",
+                "Kıble pusulasına gündüz canlı Güneş doğrulama işareti ve çevrimdışı Kâbe büyük daire harita çizgisi eklendi."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.0.12",
+            date = "03.12.2026",
+            title = "Tam Ekran Kilit Ekranı Uyarısı ve Android 16–17 Düzeltmesi",
+            changes = listOf(
+                "15 dk ve 5 dk uyarıları için ekran kilitliyken açılan tam ekran canlı geri sayım uyarısı eklendi.",
+                "Android 16 ve 17 cihazlarda arka planda ses ve titreşim kısıtlamaları aşılarak uyarı güvenilirliği artırıldı."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.0.10 – v1.0.11",
+            date = "28.11.2026",
+            title = "Vakit Bazlı Otomatik Sessiz Süreleri",
+            changes = listOf(
+                "Her vakit ve Cuma namazı için ayrı otomatik sessiz süresi (5–180 dk) ayarlama eklendi.",
+                "Vakit girdiğinde ezan okuma özelliği varsayılan olarak kapalı hâle getirildi (isteğe bağlı açılabilir)."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.0.8 – v1.0.9",
+            date = "25–27.11.2026",
+            title = "Canlı Geri Sayım Bildirimleri ve Kaza Takibi",
+            changes = listOf(
+                "15 dk / 5 dk ezan uyarıları ve Kerahat çıkışına kadar bildirim çubuğunda canlı kronometre geri sayımı eklendi.",
+                "Kaza namazı ve kaza orucu takip ekranına borç düzenleme, tek tuşla geri alma ve geçmiş kayıtları eklendi."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.0.5 – v1.0.7",
+            date = "24–25.11.2026",
+            title = "Ana Ekran Widget'ı, Cuma Hatırlatıcısı ve Pil İyileştirmeleri",
+            changes = listOf(
+                "Canlı geri sayımlı, 6 vakit özetli ve aktif Kerahat göstergeli Ana Ekran Widget'ı eklendi.",
+                "Cuma namazı öncesi özelleştirilebilir hatırlatıcı (30–90 dk önce) eklendi.",
+                "Android 17 uyumlu arka plan sessiz modu ve kapsamlı pil optimizasyonları yapıldı."
+            )
+        ),
+        ReleaseNoteEntry(
+            version = "v1.0.0 – v1.0.4",
+            date = "23–24.11.2026",
+            title = "İlk Sürüm, Kerahat Uyarıları ve Fıkıh Rehberi",
+            changes = listOf(
+                "81 il / tüm ilçeler ve dünya şehirleri için Diyanet uyumlu namaz vakitleri, makamlı çevrimdışı ezanlar ve gerçek kuzey düzeltmeli Kıble pusulası yayınlandı.",
+                "Sabah, Öğle ve Akşam Kerahat vakitleri, Rahatsız Etme modunu açmadan çalışan saf Sessiz Mod, Kaza hesaplayıcı, Fıkıh rehberi, Zikirmatik ve özel uyarı tonu eklendi."
+            )
+        )
+    )
+}
