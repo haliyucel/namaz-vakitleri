@@ -537,16 +537,27 @@ fun PrayerTimesScreen(
             val silentMinutes = if (hasSilent) {
                 settings.silentDurationFor(prayer, displayedDay.date.dayOfWeek)
             } else null
+            val hasWarn15 = settings.isWarn15EnabledFor(prayer)
+            val hasWarn5 = settings.isWarn5EnabledFor(prayer)
+            val sabahAdhanInfo = if (prayer == PrayerType.IMSAK) {
+                val delay = settings.effectiveSabahAdhanDelayMinutes(displayedDay)
+                if (delay > 0L) {
+                    val sabahStr = settings.resolveSabahAdhanTime(displayedDay).toLocalTime().format(timeFmt)
+                    "Sabah Ezanı: $sabahStr (+$delay dk)"
+                } else null
+            } else null
 
             PrayerRowCard(
                 prayer = prayer,
                 timeText = time?.format(timeFmt) ?: "--:--",
                 isHighlighted = isNextToday,
                 isPassed = isPassedToday,
-                hasWarn = (settings.warn15MinEnabled || settings.warn5MinEnabled) && prayer in settings.alertEnabledPrayers,
+                hasWarn15 = hasWarn15,
+                hasWarn5 = hasWarn5,
                 hasAdhan = settings.adhanEnabled && prayer.hasAdhan && prayer in settings.adhanEnabledPrayers,
                 hasSilent = hasSilent,
-                silentDurationMinutes = silentMinutes
+                silentDurationMinutes = silentMinutes,
+                extraSubtitle = sabahAdhanInfo
             )
         }
 
@@ -863,11 +874,14 @@ private fun PrayerRowCard(
     timeText: String,
     isHighlighted: Boolean,
     isPassed: Boolean,
-    hasWarn: Boolean,
+    hasWarn15: Boolean,
+    hasWarn5: Boolean,
     hasAdhan: Boolean,
     hasSilent: Boolean,
-    silentDurationMinutes: Int?
+    silentDurationMinutes: Int?,
+    extraSubtitle: String? = null
 ) {
+    val hasWarn = hasWarn15 || hasWarn5
     val containerColor = when {
         isHighlighted -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surface
@@ -929,7 +943,10 @@ private fun PrayerRowCard(
                     }
                 }
                 val subtitleParts = buildList {
+                    if (extraSubtitle != null) add(extraSubtitle)
                     if (prayer.makamName != null && hasAdhan) add(prayer.makamName)
+                    if (hasWarn15 && !hasWarn5) add("15 dk uyarı")
+                    if (!hasWarn15 && hasWarn5) add("5 dk uyarı")
                     if (hasSilent && silentDurationMinutes != null) add("$silentDurationMinutes dk sessiz")
                 }
                 if (subtitleParts.isNotEmpty()) {

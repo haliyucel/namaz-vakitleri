@@ -478,6 +478,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
 
                 AppTab.SETTINGS -> SettingsScreen(
                     settings = settings,
+                    todayPrayers = todayPrayers,
                     hasDndPermission = permissions.hasDndPolicy,
                     hasFullScreenPermission = permissions.hasFullScreenIntent,
                     currentlyPlayingAdhan = playingAdhan,

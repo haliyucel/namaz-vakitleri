@@ -55,6 +55,7 @@ object PrayerAlarmScheduler {
             }
             cancelAlarm(appCtx, am, fridayRequestCode(dayOffset), PrayerAlarmReceiver.ACTION_FRIDAY_REMINDER)
             cancelAlarm(appCtx, am, sahurRequestCode(dayOffset), PrayerAlarmReceiver.ACTION_SAHUR_ALARM)
+            cancelAlarm(appCtx, am, sabahAdhanRequestCode(dayOffset), PrayerAlarmReceiver.ACTION_SABAH_ADHAN)
         }
         cancelAlarm(appCtx, am, REQ_KANDIL_REMINDER, PrayerAlarmReceiver.ACTION_KANDIL_REMINDER)
 
@@ -67,16 +68,30 @@ object PrayerAlarmScheduler {
                 method = settings.calculationMethod
             )
 
+            val sabahAdhanZdt = settings.resolveSabahAdhanTime(prayerDay)
+            val imsakZdt = prayerDay.zonedDateTime(PrayerType.IMSAK)
+            val isSabahShifted = sabahAdhanZdt.isAfter(imsakZdt)
+            val sabahAdhanStr = sabahAdhanZdt.toLocalTime().format(TIME_FMT)
+
             for (prayer in PrayerType.entries) {
                 val prayerZdt = prayerDay.zonedDateTime(prayer)
                 val prayerMillis = prayerZdt.toInstant().toEpochMilli()
                 val timeStr = prayerZdt.toLocalTime().format(TIME_FMT)
 
-                val alertEnabled = prayer in settings.alertEnabledPrayers
+                // For İmsak when Sabah Ezanı is shifted later (e.g. +33 dk or Güneş - 60 dk),
+                // pre-adhan warnings (15 dk / 5 dk) target the Sabah Ezanı timestamp.
+                val warnTargetZdt = if (prayer == PrayerType.IMSAK && isSabahShifted) sabahAdhanZdt else prayerZdt
+                val warnTargetMillis = warnTargetZdt.toInstant().toEpochMilli()
+                val warnTimeStr = warnTargetZdt.toLocalTime().format(TIME_FMT)
+                val warnLabel = if (prayer == PrayerType.IMSAK && isSabahShifted) "Sabah Ezanı" else null
 
-                // 1. 15-minute first warning (AlarmClock prevents Samsung OneUI / Android 17 Doze deferral!)
-                if (settings.warn15MinEnabled && alertEnabled) {
-                    val trigger15 = prayerMillis - 15L * 60_000L
+                val warn15Enabled = settings.isWarn15EnabledFor(prayer)
+                val warn5Enabled = settings.isWarn5EnabledFor(prayer)
+                val anyWarnEnabled = warn15Enabled || warn5Enabled
+
+                // 1. 15-minute first warning (per-prayer toggle + AlarmClock reliability)
+                if (warn15Enabled) {
+                    val trigger15 = warnTargetMillis - 15L * 60_000L
                     if (trigger15 > nowMillis + 2_000L) {
                         scheduleExact(
                             context = appCtx,
@@ -84,17 +99,18 @@ object PrayerAlarmScheduler {
                             reqCode = requestCode(dayOffset, prayer, 1),
                             action = PrayerAlarmReceiver.ACTION_WARN_15,
                             prayer = prayer,
-                            prayerTimeText = timeStr,
+                            prayerTimeText = warnTimeStr,
                             triggerAtMillis = trigger15,
-                            targetTimeMillis = prayerMillis,
-                            useAlarmClock = true
+                            targetTimeMillis = warnTargetMillis,
+                            useAlarmClock = true,
+                            eventLabel = warnLabel
                         )
                     }
                 }
 
-                // 2. 5-minute second warning (AlarmClock prevents Samsung OneUI / Android 17 Doze deferral!)
-                if (settings.warn5MinEnabled && alertEnabled) {
-                    val trigger5 = prayerMillis - 5L * 60_000L
+                // 2. 5-minute second warning (per-prayer toggle + AlarmClock reliability)
+                if (warn5Enabled) {
+                    val trigger5 = warnTargetMillis - 5L * 60_000L
                     if (trigger5 > nowMillis + 2_000L) {
                         scheduleExact(
                             context = appCtx,
@@ -102,19 +118,22 @@ object PrayerAlarmScheduler {
                             reqCode = requestCode(dayOffset, prayer, 2),
                             action = PrayerAlarmReceiver.ACTION_WARN_5,
                             prayer = prayer,
-                            prayerTimeText = timeStr,
+                            prayerTimeText = warnTimeStr,
                             triggerAtMillis = trigger5,
-                            targetTimeMillis = prayerMillis,
-                            useAlarmClock = true
+                            targetTimeMillis = warnTargetMillis,
+                            useAlarmClock = true,
+                            eventLabel = warnLabel
                         )
                     }
                 }
 
-                // 3. Prayer time arrival (AlarmClock guarantees exact delivery & Android 17 FGS reliability)
-                val needsFgs =
+                // 3. Prayer time arrival (when Sabah Adhan is shifted after İmsak, defer Sabah adhan/silent to ACTION_SABAH_ADHAN)
+                val deferSabahAdhan = prayer == PrayerType.IMSAK && isSabahShifted
+                val needsFgs = !deferSabahAdhan && (
                     (settings.adhanEnabled && prayer.hasAdhan && prayer in settings.adhanEnabledPrayers) ||
                         (settings.autoSilentEnabled && prayer in settings.autoSilentPrayers)
-                val needsArrival = needsFgs || alertEnabled
+                    )
+                val needsArrival = needsFgs || anyWarnEnabled || deferSabahAdhan
 
                 if (needsArrival && prayerMillis > nowMillis + 2_000L) {
                     scheduleExact(
@@ -126,7 +145,32 @@ object PrayerAlarmScheduler {
                         prayerTimeText = timeStr,
                         triggerAtMillis = prayerMillis,
                         targetTimeMillis = prayerMillis,
-                        useAlarmClock = true
+                        useAlarmClock = !deferSabahAdhan,
+                        deferSabahAdhan = deferSabahAdhan,
+                        sabahAdhanTimeText = if (deferSabahAdhan) sabahAdhanStr else null
+                    )
+                }
+            }
+
+            // 3.5 Dedicated Sabah Ezanı alarm when shifted after İmsak (e.g. +30 dk or Güneş - 60 dk)
+            if (isSabahShifted) {
+                val sabahMillis = sabahAdhanZdt.toInstant().toEpochMilli()
+                val needsSabahAction =
+                    (settings.adhanEnabled && PrayerType.IMSAK in settings.adhanEnabledPrayers) ||
+                        (settings.autoSilentEnabled && PrayerType.IMSAK in settings.autoSilentPrayers) ||
+                        settings.hasAnyPreWarningFor(PrayerType.IMSAK)
+                if (needsSabahAction && sabahMillis > nowMillis + 2_000L) {
+                    scheduleExact(
+                        context = appCtx,
+                        am = am,
+                        reqCode = sabahAdhanRequestCode(dayOffset),
+                        action = PrayerAlarmReceiver.ACTION_SABAH_ADHAN,
+                        prayer = PrayerType.IMSAK,
+                        prayerTimeText = sabahAdhanStr,
+                        triggerAtMillis = sabahMillis,
+                        targetTimeMillis = sabahMillis,
+                        useAlarmClock = true,
+                        eventLabel = "Sabah Ezanı"
                     )
                 }
             }
@@ -341,13 +385,25 @@ object PrayerAlarmScheduler {
         prayerTimeText: String,
         triggerAtMillis: Long,
         targetTimeMillis: Long,
-        useAlarmClock: Boolean
+        useAlarmClock: Boolean,
+        eventLabel: String? = null,
+        deferSabahAdhan: Boolean = false,
+        sabahAdhanTimeText: String? = null
     ) {
         val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
             this.action = action
             putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_TYPE, prayer.name)
             putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_TIME_TEXT, prayerTimeText)
             putExtra(PrayerAlarmReceiver.EXTRA_TARGET_TIME_MILLIS, targetTimeMillis)
+            if (eventLabel != null) {
+                putExtra(PrayerAlarmReceiver.EXTRA_EVENT_LABEL, eventLabel)
+            }
+            if (deferSabahAdhan) {
+                putExtra(PrayerAlarmReceiver.EXTRA_DEFER_SABAH_ADHAN, true)
+            }
+            if (sabahAdhanTimeText != null) {
+                putExtra(PrayerAlarmReceiver.EXTRA_SABAH_ADHAN_TIME_TEXT, sabahAdhanTimeText)
+            }
         }
         val pi = PendingIntent.getBroadcast(
             context,
@@ -423,6 +479,9 @@ object PrayerAlarmScheduler {
 
     private fun sahurRequestCode(dayOffset: Int): Int =
         2700 + dayOffset
+
+    private fun sabahAdhanRequestCode(dayOffset: Int): Int =
+        2750 + dayOffset
 
     private const val REQ_KANDIL_REMINDER = 2800
 }

@@ -6,6 +6,7 @@ import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.model.CalculationMethod
 import com.namazvakti.app.model.LocationInfo
 import com.namazvakti.app.model.PrayerType
+import com.namazvakti.app.model.SabahAdhanMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,6 +65,23 @@ class SettingsRepository(context: Context) {
         val fridaySilentMinutes = prefs.getInt(KEY_AUTO_SILENT_FRIDAY_MINUTES, fridayFallback)
             .coerceIn(AppSettings.MIN_SILENT_MINUTES, AppSettings.MAX_SILENT_MINUTES)
 
+        val legacyAlertPrayers = loadPrayerSet(KEY_ALERT_PRAYERS, PrayerType.entries.toSet())
+        val warn15Prayers = if (prefs.contains(KEY_WARN_15_PRAYERS)) {
+            loadPrayerSet(KEY_WARN_15_PRAYERS, legacyAlertPrayers)
+        } else {
+            legacyAlertPrayers
+        }
+        val warn5Prayers = if (prefs.contains(KEY_WARN_5_PRAYERS)) {
+            loadPrayerSet(KEY_WARN_5_PRAYERS, legacyAlertPrayers)
+        } else {
+            legacyAlertPrayers
+        }
+        val sabahMode = SabahAdhanMode.fromNameOrDefault(
+            prefs.getString(KEY_SABAH_ADHAN_MODE, SabahAdhanMode.DIYANET_BEFORE_SUNRISE.name)
+        )
+        val sabahDelay = prefs.getInt(KEY_SABAH_ADHAN_DELAY, AppSettings.DEFAULT_SABAH_ADHAN_DELAY_MINUTES)
+            .coerceIn(AppSettings.MIN_SABAH_ADHAN_DELAY_MINUTES, AppSettings.MAX_SABAH_ADHAN_DELAY_MINUTES)
+
         return AppSettings(
             location = location,
             calculationMethod = CalculationMethod.fromNameOrDefault(
@@ -71,6 +89,8 @@ class SettingsRepository(context: Context) {
             ),
             warn15MinEnabled = prefs.getBoolean(KEY_WARN_15, true),
             warn5MinEnabled = prefs.getBoolean(KEY_WARN_5, true),
+            warn15EnabledPrayers = warn15Prayers,
+            warn5EnabledPrayers = warn5Prayers,
             fullScreenWarningEnabled = prefs.getBoolean(KEY_FULL_SCREEN_WARNING, true),
             kerahatAlertEnabled = prefs.getBoolean(KEY_KERAHAT_ALERT, true),
             fridayReminderEnabled = prefs.getBoolean(KEY_FRIDAY_REMINDER, true),
@@ -79,7 +99,9 @@ class SettingsRepository(context: Context) {
             sahurAlarmEnabled = prefs.getBoolean(KEY_SAHUR_ALARM_ENABLED, false),
             sahurMinutesBefore = prefs.getInt(KEY_SAHUR_MINUTES_BEFORE, 60).coerceIn(20, 120),
             kandilReminderEnabled = prefs.getBoolean(KEY_KANDIL_REMINDER_ENABLED, true),
-            alertEnabledPrayers = loadPrayerSet(KEY_ALERT_PRAYERS, PrayerType.entries.toSet()),
+            sabahAdhanMode = sabahMode,
+            sabahAdhanDelayMinutes = sabahDelay,
+            alertEnabledPrayers = warn15Prayers + warn5Prayers,
             adhanEnabled = prefs.getBoolean(KEY_ADHAN_ENABLED, false),
             adhanEnabledPrayers = loadPrayerSet(KEY_ADHAN_PRAYERS, PrayerType.ADHAN_PRAYERS.toSet()),
             autoSilentEnabled = prefs.getBoolean(KEY_AUTO_SILENT_ENABLED, true),
@@ -104,6 +126,8 @@ class SettingsRepository(context: Context) {
             .putString(KEY_CALC_METHOD, s.calculationMethod.name)
             .putBoolean(KEY_WARN_15, s.warn15MinEnabled)
             .putBoolean(KEY_WARN_5, s.warn5MinEnabled)
+            .putStringSet(KEY_WARN_15_PRAYERS, s.warn15EnabledPrayers.map { it.name }.toSet())
+            .putStringSet(KEY_WARN_5_PRAYERS, s.warn5EnabledPrayers.map { it.name }.toSet())
             .putBoolean(KEY_FULL_SCREEN_WARNING, s.fullScreenWarningEnabled)
             .putBoolean(KEY_KERAHAT_ALERT, s.kerahatAlertEnabled)
             .putBoolean(KEY_FRIDAY_REMINDER, s.fridayReminderEnabled)
@@ -112,7 +136,15 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_SAHUR_ALARM_ENABLED, s.sahurAlarmEnabled)
             .putInt(KEY_SAHUR_MINUTES_BEFORE, s.sahurMinutesBefore.coerceIn(20, 120))
             .putBoolean(KEY_KANDIL_REMINDER_ENABLED, s.kandilReminderEnabled)
-            .putStringSet(KEY_ALERT_PRAYERS, s.alertEnabledPrayers.map { it.name }.toSet())
+            .putString(KEY_SABAH_ADHAN_MODE, s.sabahAdhanMode.name)
+            .putInt(
+                KEY_SABAH_ADHAN_DELAY,
+                s.sabahAdhanDelayMinutes.coerceIn(
+                    AppSettings.MIN_SABAH_ADHAN_DELAY_MINUTES,
+                    AppSettings.MAX_SABAH_ADHAN_DELAY_MINUTES
+                )
+            )
+            .putStringSet(KEY_ALERT_PRAYERS, (s.warn15EnabledPrayers + s.warn5EnabledPrayers).map { it.name }.toSet())
             .putBoolean(KEY_ADHAN_ENABLED, s.adhanEnabled)
             .putStringSet(KEY_ADHAN_PRAYERS, s.adhanEnabledPrayers.map { it.name }.toSet())
             .putBoolean(KEY_AUTO_SILENT_ENABLED, s.autoSilentEnabled)
@@ -151,6 +183,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_CALC_METHOD = "calc_method"
         private const val KEY_WARN_15 = "warn_15"
         private const val KEY_WARN_5 = "warn_5"
+        private const val KEY_WARN_15_PRAYERS = "warn_15_prayers"
+        private const val KEY_WARN_5_PRAYERS = "warn_5_prayers"
         private const val KEY_FULL_SCREEN_WARNING = "full_screen_warning"
         private const val KEY_KERAHAT_ALERT = "kerahat_alert"
         private const val KEY_FRIDAY_REMINDER = "friday_reminder"
@@ -159,6 +193,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_SAHUR_ALARM_ENABLED = "sahur_alarm_enabled"
         private const val KEY_SAHUR_MINUTES_BEFORE = "sahur_minutes_before"
         private const val KEY_KANDIL_REMINDER_ENABLED = "kandil_reminder_enabled"
+        private const val KEY_SABAH_ADHAN_MODE = "sabah_adhan_mode"
+        private const val KEY_SABAH_ADHAN_DELAY = "sabah_adhan_delay_min"
         private const val KEY_ALERT_PRAYERS = "alert_prayers"
         private const val KEY_ADHAN_ENABLED = "adhan_enabled"
         private const val KEY_ADHAN_PRAYERS = "adhan_prayers"

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
@@ -41,6 +42,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -60,8 +64,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.model.CalculationMethod
+import com.namazvakti.app.model.PrayerDay
 import com.namazvakti.app.model.PrayerType
+import com.namazvakti.app.model.SabahAdhanMode
 import com.namazvakti.app.ui.theme.AmberWarn
+import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 private sealed interface SilentEditTarget {
@@ -73,6 +80,7 @@ private sealed interface SilentEditTarget {
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    todayPrayers: PrayerDay,
     hasDndPermission: Boolean,
     hasFullScreenPermission: Boolean,
     currentlyPlayingAdhan: PrayerType?,
@@ -87,6 +95,18 @@ fun SettingsScreen(
     onAddHomeWidget: () -> Unit
 ) {
     var editingSilentTarget by remember { mutableStateOf<SilentEditTarget?>(null) }
+    var showSabahDelayPicker by remember { mutableStateOf(false) }
+
+    val timeFmt = remember { DateTimeFormatter.ofPattern("HH:mm") }
+    val todayImsakStr = todayPrayers.zonedDateTime(PrayerType.IMSAK).toLocalTime().format(timeFmt)
+    val todayGunesStr = todayPrayers.zonedDateTime(PrayerType.GUNES).toLocalTime().format(timeFmt)
+    val resolvedSabahZdt = remember(todayPrayers, settings.sabahAdhanMode, settings.sabahAdhanDelayMinutes) {
+        settings.resolveSabahAdhanTime(todayPrayers)
+    }
+    val resolvedSabahStr = resolvedSabahZdt.toLocalTime().format(timeFmt)
+    val effectiveSabahDelay = remember(todayPrayers, settings.sabahAdhanMode, settings.sabahAdhanDelayMinutes) {
+        settings.effectiveSabahAdhanDelayMinutes(todayPrayers)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -224,30 +244,108 @@ fun SettingsScreen(
                         onUpdateSettings { it.copy(kandilReminderEnabled = enabled) }
                     }
                 )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "Uyarı verilecek vakitler:",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(6.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    PrayerType.entries.forEach { prayer ->
-                        val selected = prayer in settings.alertEnabledPrayers
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                onUpdateSettings { s ->
-                                    val next = s.alertEnabledPrayers.toMutableSet()
-                                    if (selected) next.remove(prayer) else next.add(prayer)
-                                    s.copy(alertEnabledPrayers = next)
-                                }
-                            },
-                            label = { Text(prayer.displayName) }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Vakitlere göre 15 dk / 5 dk uyarıları",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
                         )
+                        Text(
+                            text = "Her vakit için 15 dk ve 5 dk uyarısını ayrı ayrı açıp kapatabilirsiniz",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            val allEnabled = PrayerType.entries.all {
+                                settings.isWarn15EnabledFor(it) && settings.isWarn5EnabledFor(it)
+                            }
+                            onUpdateSettings { s ->
+                                if (allEnabled) {
+                                    s.copy(
+                                        warn15EnabledPrayers = emptySet(),
+                                        warn5EnabledPrayers = emptySet(),
+                                        alertEnabledPrayers = emptySet()
+                                    )
+                                } else {
+                                    val all = PrayerType.entries.toSet()
+                                    s.copy(
+                                        warn15MinEnabled = true,
+                                        warn5MinEnabled = true,
+                                        warn15EnabledPrayers = all,
+                                        warn5EnabledPrayers = all,
+                                        alertEnabledPrayers = all
+                                    )
+                                }
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        val allEnabled = PrayerType.entries.all {
+                            settings.isWarn15EnabledFor(it) && settings.isWarn5EnabledFor(it)
+                        }
+                        Text(
+                            text = if (allEnabled) "Tümünü Kapat" else "Tümünü Aç",
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                PrayerType.entries.forEachIndexed { idx, prayer ->
+                    if (idx > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 2.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        )
+                    }
+                    val warn15On = settings.isWarn15EnabledFor(prayer)
+                    val warn5On = settings.isWarn5EnabledFor(prayer)
+                    val label = if (prayer == PrayerType.IMSAK) "Sabah (İmsak)" else prayer.displayName
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (warn15On || warn5On) MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (prayer == PrayerType.IMSAK && effectiveSabahDelay > 0L) {
+                                Text(
+                                    text = "Sabah Ezanı ($resolvedSabahStr) öncesi",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(
+                                selected = warn15On,
+                                onClick = {
+                                    onUpdateSettings { it.withWarn15ForPrayer(prayer, !warn15On) }
+                                },
+                                label = { Text("15 dk", style = MaterialTheme.typography.labelMedium) }
+                            )
+                            FilterChip(
+                                selected = warn5On,
+                                onClick = {
+                                    onUpdateSettings { it.withWarn5ForPrayer(prayer, !warn5On) }
+                                },
+                                label = { Text("5 dk", style = MaterialTheme.typography.labelMedium) }
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -269,6 +367,160 @@ fun SettingsScreen(
                     ) {
                         Text("Kerahat Test", maxLines = 1)
                     }
+                }
+            }
+        }
+
+        // 1.5 Sabah Ezanı Timing (İmsak + dk OR Diyanet Güneş - 60 dk)
+        item {
+            SettingsSectionCard(
+                icon = Icons.Rounded.Schedule,
+                title = "Sabah Ezanı Zamanlaması"
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = if (effectiveSabahDelay > 0L) {
+                                "Bugün (${settings.location.displayTitle}): Sabah Ezanı $resolvedSabahStr (+$effectiveSabahDelay dk)"
+                            } else {
+                                "Bugün (${settings.location.displayTitle}): İmsak ile aynı saatte ($todayImsakStr)"
+                            },
+                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = "İmsak: $todayImsakStr • Güneş: $todayGunesStr",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = settings.sabahAdhanMode == SabahAdhanMode.AFTER_IMSAK,
+                        onClick = {
+                            onUpdateSettings { it.copy(sabahAdhanMode = SabahAdhanMode.AFTER_IMSAK) }
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                        label = { Text("İmsak'tan +dk", maxLines = 1) }
+                    )
+                    SegmentedButton(
+                        selected = settings.sabahAdhanMode == SabahAdhanMode.DIYANET_BEFORE_SUNRISE,
+                        onClick = {
+                            onUpdateSettings { it.copy(sabahAdhanMode = SabahAdhanMode.DIYANET_BEFORE_SUNRISE) }
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                        label = { Text("Güneş'ten 1 sa önce", maxLines = 1) }
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                if (settings.sabahAdhanMode == SabahAdhanMode.AFTER_IMSAK) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "İmsak'tan kaç dakika sonra",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Süreye dokunarak 1 dakikalık ince ayar yapabilirsiniz",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FilledTonalIconButton(
+                                onClick = {
+                                    onUpdateSettings { s ->
+                                        s.copy(
+                                            sabahAdhanDelayMinutes = (s.sabahAdhanDelayMinutes - 5)
+                                                .coerceIn(
+                                                    AppSettings.MIN_SABAH_ADHAN_DELAY_MINUTES,
+                                                    AppSettings.MAX_SABAH_ADHAN_DELAY_MINUTES
+                                                )
+                                        )
+                                    }
+                                },
+                                enabled = settings.sabahAdhanDelayMinutes > AppSettings.MIN_SABAH_ADHAN_DELAY_MINUTES,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(Icons.Rounded.Remove, contentDescription = "5 dk azalt", modifier = Modifier.size(16.dp))
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { showSabahDelayPicker = true }
+                            ) {
+                                Text(
+                                    text = if (settings.sabahAdhanDelayMinutes == 0) "0 dk" else "+${settings.sabahAdhanDelayMinutes} dk",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            FilledTonalIconButton(
+                                onClick = {
+                                    onUpdateSettings { s ->
+                                        s.copy(
+                                            sabahAdhanDelayMinutes = (s.sabahAdhanDelayMinutes + 5)
+                                                .coerceIn(
+                                                    AppSettings.MIN_SABAH_ADHAN_DELAY_MINUTES,
+                                                    AppSettings.MAX_SABAH_ADHAN_DELAY_MINUTES
+                                                )
+                                        )
+                                    }
+                                },
+                                enabled = settings.sabahAdhanDelayMinutes < AppSettings.MAX_SABAH_ADHAN_DELAY_MINUTES,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = "5 dk artır", modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(0, 20, 30, 35, 40, 45, 60).forEach { mins ->
+                            FilterChip(
+                                selected = settings.sabahAdhanDelayMinutes == mins,
+                                onClick = {
+                                    onUpdateSettings { it.copy(sabahAdhanDelayMinutes = mins) }
+                                },
+                                label = { Text(if (mins == 0) "0 dk (İmsak)" else "+$mins dk") }
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Türkiye Diyanet cami usulü: Ramazan dışında sabah ezanı Güneş'ten 60 dk önce, Ramazan'da ise İmsak vaktinde okunur. Sabah ezanı, sabah 15/5 dk uyarıları ve sabah sessiz modu bu saate göre otomatik çalışır.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -610,6 +862,110 @@ fun SettingsScreen(
             }
         )
     }
+
+    if (showSabahDelayPicker) {
+        SabahDelayPickerDialog(
+            initialMinutes = settings.sabahAdhanDelayMinutes,
+            todayImsakText = todayImsakStr,
+            onDismiss = { showSabahDelayPicker = false },
+            onConfirm = { chosenMinutes ->
+                onUpdateSettings {
+                    it.copy(
+                        sabahAdhanMode = SabahAdhanMode.AFTER_IMSAK,
+                        sabahAdhanDelayMinutes = chosenMinutes.coerceIn(
+                            AppSettings.MIN_SABAH_ADHAN_DELAY_MINUTES,
+                            AppSettings.MAX_SABAH_ADHAN_DELAY_MINUTES
+                        )
+                    )
+                }
+                showSabahDelayPicker = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SabahDelayPickerDialog(
+    initialMinutes: Int,
+    todayImsakText: String,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
+    var minutes by remember(initialMinutes) {
+        mutableIntStateOf(
+            initialMinutes.coerceIn(
+                AppSettings.MIN_SABAH_ADHAN_DELAY_MINUTES,
+                AppSettings.MAX_SABAH_ADHAN_DELAY_MINUTES
+            )
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sabah Ezanı Gecikmesi", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "İmsak ($todayImsakText) vaktinden kaç dakika sonra sabah ezanı okunacağını seçin.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilledTonalIconButton(
+                        onClick = { minutes = (minutes - 1).coerceAtLeast(AppSettings.MIN_SABAH_ADHAN_DELAY_MINUTES) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(Icons.Rounded.Remove, contentDescription = "1 dk azalt")
+                    }
+                    Text(
+                        text = if (minutes == 0) "0 dk" else "+$minutes dk",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 18.dp)
+                    )
+                    FilledTonalIconButton(
+                        onClick = { minutes = (minutes + 1).coerceAtMost(AppSettings.MAX_SABAH_ADHAN_DELAY_MINUTES) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = "1 dk artır")
+                    }
+                }
+                Slider(
+                    value = minutes.toFloat(),
+                    onValueChange = { minutes = it.roundToInt().coerceIn(0, 90) },
+                    valueRange = 0f..90f
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(0, 15, 20, 30, 33, 35, 45, 60).forEach { preset ->
+                        FilterChip(
+                            selected = minutes == preset,
+                            onClick = { minutes = preset },
+                            label = { Text(if (preset == 0) "0 dk" else "+$preset dk") }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(minutes) }) {
+                Text("Kaydet")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("İptal")
+            }
+        }
+    )
 }
 
 @Composable

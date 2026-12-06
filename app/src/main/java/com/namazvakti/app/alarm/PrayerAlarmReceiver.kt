@@ -52,13 +52,20 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     val prayer = PrayerType.fromNameOrNull(intent.getStringExtra(EXTRA_PRAYER_TYPE)) ?: return
                     val timeText = intent.getStringExtra(EXTRA_PRAYER_TIME_TEXT) ?: ""
                     val targetMillis = intent.getLongExtra(EXTRA_TARGET_TIME_MILLIS, 0L)
+                    val customLabel = intent.getStringExtra(EXTRA_EVENT_LABEL)
+                    val titleText = if (customLabel != null) {
+                        "${customLabel}na 15 Dakika Kaldı"
+                    } else {
+                        "${prayer.displayName} Vaktine 15 Dakika Kaldı"
+                    }
+                    val subtitleLabel = customLabel ?: "${prayer.displayName} vakti"
                     if (targetMillis > 0L) {
                         CountdownNotificationHelper.postCountdownNotification(
                             context = context,
                             id = CountdownNotificationHelper.prayerWarn15Id(prayer),
                             badge = "15 DK KALA • 1. UYARI",
-                            title = "${prayer.displayName} Vaktine 15 Dakika Kaldı",
-                            subtitle = "${prayer.displayName} vakti saat $timeText • 1. uyarı",
+                            title = titleText,
+                            subtitle = "$subtitleLabel saat $timeText • 1. uyarı",
                             detail = "Hazırlık için 1. uyarı; vakit girene kadar bildirimde geri sayar.",
                             targetWallMillis = targetMillis,
                             style = CountdownNotificationStyle.PRAYER,
@@ -68,8 +75,8 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         postWarningNotification(
                             context = context,
                             id = CountdownNotificationHelper.prayerWarn15Id(prayer),
-                            title = "${prayer.displayName} Vaktine 15 Dakika Kaldı",
-                            message = "${prayer.displayName} vakti saat $timeText. Hazırlık için 1. uyarı."
+                            title = titleText,
+                            message = "$subtitleLabel saat $timeText. Hazırlık için 1. uyarı."
                         )
                     }
                 }
@@ -78,14 +85,21 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     val prayer = PrayerType.fromNameOrNull(intent.getStringExtra(EXTRA_PRAYER_TYPE)) ?: return
                     val timeText = intent.getStringExtra(EXTRA_PRAYER_TIME_TEXT) ?: ""
                     val targetMillis = intent.getLongExtra(EXTRA_TARGET_TIME_MILLIS, 0L)
+                    val customLabel = intent.getStringExtra(EXTRA_EVENT_LABEL)
+                    val titleText = if (customLabel != null) {
+                        "${customLabel}na 5 Dakika Kaldı!"
+                    } else {
+                        "${prayer.displayName} Vaktine 5 Dakika Kaldı!"
+                    }
+                    val subtitleLabel = customLabel ?: "${prayer.displayName} vakti"
                     if (targetMillis > 0L) {
                         CountdownNotificationHelper.postCountdownNotification(
                             context = context,
                             id = CountdownNotificationHelper.prayerWarn5Id(prayer),
                             previousIdToCancel = CountdownNotificationHelper.prayerWarn15Id(prayer),
                             badge = "5 DK KALA • SON UYARI",
-                            title = "${prayer.displayName} Vaktine 5 Dakika Kaldı!",
-                            subtitle = "${prayer.displayName} vakti saat $timeText • 2. ve son uyarı",
+                            title = titleText,
+                            subtitle = "$subtitleLabel saat $timeText • 2. ve son uyarı",
                             detail = "Abdest ve hazırlık için son uyarı; vakit girene kadar geri sayar.",
                             targetWallMillis = targetMillis,
                             style = CountdownNotificationStyle.PRAYER,
@@ -95,8 +109,8 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         postWarningNotification(
                             context = context,
                             id = CountdownNotificationHelper.prayerWarn5Id(prayer),
-                            title = "${prayer.displayName} Vaktine 5 Dakika Kaldı!",
-                            message = "${prayer.displayName} vakti saat $timeText. 2. ve son uyarı."
+                            title = titleText,
+                            message = "$subtitleLabel saat $timeText. 2. ve son uyarı."
                         )
                     }
                 }
@@ -243,49 +257,97 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 ACTION_PRAYER_TIME -> {
                     val prayer = PrayerType.fromNameOrNull(intent.getStringExtra(EXTRA_PRAYER_TYPE)) ?: return
                     val timeText = intent.getStringExtra(EXTRA_PRAYER_TIME_TEXT) ?: ""
+                    val deferSabahAdhan = intent.getBooleanExtra(EXTRA_DEFER_SABAH_ADHAN, false)
 
-                    // Clear pre-prayer & ending kerahat countdown notifications immediately on prayer arrival
-                    CountdownNotificationHelper.cancelPrayerCountdown(context, prayer)
-
-                    // 1. Auto-silent at prayer arrival using this prayer's configured duration (Cuma override on Fridays)
-                    val zone = runCatching { ZoneId.of(settings.location.timezoneId) }
-                        .getOrDefault(ZoneId.systemDefault())
-                    val dayOfWeek = LocalDate.now(zone).dayOfWeek
-                    val silentMinutes = settings.silentDurationFor(prayer, dayOfWeek)
-                    val silentLabel = if (prayer == PrayerType.OGLE && dayOfWeek == DayOfWeek.FRIDAY) {
-                        "Cuma"
+                    if (deferSabahAdhan && prayer == PrayerType.IMSAK) {
+                        val sabahTimeText = intent.getStringExtra(EXTRA_SABAH_ADHAN_TIME_TEXT) ?: ""
+                        if (settings.hasAnyPreWarningFor(PrayerType.IMSAK) || settings.sahurAlarmEnabled) {
+                            val suffix = if (sabahTimeText.isNotBlank()) " Sabah ezanı saat $sabahTimeText." else ""
+                            postWarningNotification(
+                                context = context,
+                                id = 3300 + prayer.ordinal,
+                                title = "İmsak Vakti Girdi ($timeText)",
+                                message = "${settings.location.displayTitle} için imsak vakti başladı.$suffix"
+                            )
+                        }
+                        PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
                     } else {
-                        prayer.displayName
-                    }
+                        // Clear pre-prayer & ending kerahat countdown notifications immediately on prayer arrival
+                        CountdownNotificationHelper.cancelPrayerCountdown(context, prayer)
 
-                    val silenced = if (settings.autoSilentEnabled && prayer in settings.autoSilentPrayers) {
+                        // 1. Auto-silent at prayer arrival using this prayer's configured duration (Cuma override on Fridays)
+                        val zone = runCatching { ZoneId.of(settings.location.timezoneId) }
+                            .getOrDefault(ZoneId.systemDefault())
+                        val dayOfWeek = LocalDate.now(zone).dayOfWeek
+                        val silentMinutes = settings.silentDurationFor(prayer, dayOfWeek)
+                        val silentLabel = if (prayer == PrayerType.OGLE && dayOfWeek == DayOfWeek.FRIDAY) {
+                            "Cuma"
+                        } else {
+                            prayer.displayName
+                        }
+
+                        val silenced = if (settings.autoSilentEnabled && prayer in settings.autoSilentPrayers) {
+                            AutoSilentManager.enterSilentMode(
+                                context = context,
+                                prayerName = silentLabel,
+                                durationSeconds = silentMinutes * 60L
+                            )
+                        } else false
+
+                        // 2. Optional Adhan recitation for this prayer
+                        val adhanStarted = if (settings.adhanEnabled && prayer.hasAdhan && prayer in settings.adhanEnabledPrayers) {
+                            AdhanPlaybackService.start(context, prayer, isPreview = false)
+                            true
+                        } else false
+
+                        // 3. If Adhan wasn't started, still notify prayer arrival clearly
+                        if (!adhanStarted) {
+                            val silentSuffix = if (silenced) {
+                                " Telefon $silentMinutes dk sessize alındı."
+                            } else ""
+                            postWarningNotification(
+                                context = context,
+                                id = 3300 + prayer.ordinal,
+                                title = "${prayer.displayName} Vakti Girdi ($timeText)",
+                                message = "${settings.location.displayTitle} için ${prayer.displayName.lowercase()} vakti.$silentSuffix"
+                            )
+                        }
+
+                        // Keep alarms fresh for next days
+                        PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
+                    }
+                }
+
+                ACTION_SABAH_ADHAN -> {
+                    val timeText = intent.getStringExtra(EXTRA_PRAYER_TIME_TEXT) ?: ""
+                    CountdownNotificationHelper.cancelPrayerCountdown(context, PrayerType.IMSAK)
+
+                    val silentMinutes = settings.silentDurationFor(PrayerType.IMSAK)
+                    val silenced = if (settings.autoSilentEnabled && PrayerType.IMSAK in settings.autoSilentPrayers) {
                         AutoSilentManager.enterSilentMode(
                             context = context,
-                            prayerName = silentLabel,
+                            prayerName = "Sabah",
                             durationSeconds = silentMinutes * 60L
                         )
                     } else false
 
-                    // 2. Optional Adhan recitation for this prayer
-                    val adhanStarted = if (settings.adhanEnabled && prayer.hasAdhan && prayer in settings.adhanEnabledPrayers) {
-                        AdhanPlaybackService.start(context, prayer, isPreview = false)
+                    val adhanStarted = if (settings.adhanEnabled && PrayerType.IMSAK in settings.adhanEnabledPrayers) {
+                        AdhanPlaybackService.start(context, PrayerType.IMSAK, isPreview = false)
                         true
                     } else false
 
-                    // 3. If Adhan wasn't started, still notify prayer arrival clearly
                     if (!adhanStarted) {
                         val silentSuffix = if (silenced) {
                             " Telefon $silentMinutes dk sessize alındı."
                         } else ""
                         postWarningNotification(
                             context = context,
-                            id = 3300 + prayer.ordinal,
-                            title = "${prayer.displayName} Vakti Girdi ($timeText)",
-                            message = "${settings.location.displayTitle} için ${prayer.displayName.lowercase()} vakti.$silentSuffix"
+                            id = 3350,
+                            title = "Sabah Ezanı Okundu ($timeText)",
+                            message = "${settings.location.displayTitle} için sabah namazı vakti.$silentSuffix"
                         )
                     }
 
-                    // Keep alarms fresh for next days
                     PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
                 }
 
@@ -324,6 +386,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     Intent.ACTION_MY_PACKAGE_REPLACED,
                     ACTION_RESCHEDULE_DAILY,
                     ACTION_PRAYER_TIME,
+                    ACTION_SABAH_ADHAN,
                     ACTION_KERAHAT_START,
                     ACTION_KERAHAT_END
                 )
@@ -378,6 +441,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         const val ACTION_SAHUR_ALARM = "com.namazvakti.app.ACTION_SAHUR_ALARM"
         const val ACTION_KANDIL_REMINDER = "com.namazvakti.app.ACTION_KANDIL_REMINDER"
         const val ACTION_PRAYER_TIME = "com.namazvakti.app.ACTION_PRAYER_TIME"
+        const val ACTION_SABAH_ADHAN = "com.namazvakti.app.ACTION_SABAH_ADHAN"
         const val ACTION_TEST_WARNING = "com.namazvakti.app.ACTION_TEST_WARNING"
         const val ACTION_TEST_ENTER_SILENT = "com.namazvakti.app.ACTION_TEST_ENTER_SILENT"
         const val ACTION_RESTORE_SOUND = "com.namazvakti.app.ACTION_RESTORE_SOUND"
@@ -393,6 +457,9 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_SAHUR_LEAD_MINUTES = "sahur_lead_minutes"
         const val EXTRA_KANDIL_NAME = "kandil_name"
         const val EXTRA_KANDIL_HIJRI = "kandil_hijri"
+        const val EXTRA_EVENT_LABEL = "event_label"
+        const val EXTRA_DEFER_SABAH_ADHAN = "defer_sabah_adhan"
+        const val EXTRA_SABAH_ADHAN_TIME_TEXT = "sabah_adhan_time_text"
         const val EXTRA_TEST_DURATION_SECONDS = "test_duration_seconds"
         const val EXTRA_TEST_IS_KERAHAT = "test_is_kerahat"
     }

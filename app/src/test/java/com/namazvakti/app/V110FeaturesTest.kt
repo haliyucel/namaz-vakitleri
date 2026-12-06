@@ -3,10 +3,14 @@ package com.namazvakti.app
 import com.namazvakti.app.data.IslamicLibraryData
 import com.namazvakti.app.domain.HijriCalendarConverter
 import com.namazvakti.app.domain.NisapBasis
+import com.namazvakti.app.domain.PrayerTimeCalculator
 import com.namazvakti.app.domain.QiblaCalculator
 import com.namazvakti.app.domain.ZekatCalculator
 import com.namazvakti.app.domain.ZekatInput
+import com.namazvakti.app.model.AppSettings
+import com.namazvakti.app.model.CalculationMethod
 import com.namazvakti.app.model.PrayerType
+import com.namazvakti.app.model.SabahAdhanMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -139,5 +143,80 @@ class V110FeaturesTest {
         val w2 = IslamicLibraryData.dailyWisdomFor(LocalDate.of(2026, 12, 6))
         assertEquals(w1, w2)
         assertTrue(w1.ayahText.isNotBlank() && w1.hadithText.isNotBlank() && w1.duaText.isNotBlank())
+    }
+
+    @Test
+    fun sabahAdhanTimingWorksForKastamonuRamadanAndCustomDelay() {
+        // Kastamonu on Dec 6, 2026 (outside Ramadan): Diyanet Güneş - 60 dk ≈ 06:49-06:50
+        val kastamonuDec6 = PrayerTimeCalculator.calculate(
+            date = LocalDate.of(2026, 12, 6),
+            latitude = 41.3887,
+            longitude = 33.7827,
+            timezoneId = "Europe/Istanbul",
+            method = CalculationMethod.DIYANET
+        )
+        val diyanetSettings = AppSettings(sabahAdhanMode = SabahAdhanMode.DIYANET_BEFORE_SUNRISE)
+        val diyanetSabah = diyanetSettings.resolveSabahAdhanTime(kastamonuDec6)
+        val gunes = kastamonuDec6.zonedDateTime(PrayerType.GUNES)
+        val imsak = kastamonuDec6.zonedDateTime(PrayerType.IMSAK)
+        assertEquals(gunes.minusMinutes(60), diyanetSabah)
+        assertTrue("Expected positive delay after İmsak", diyanetSettings.effectiveSabahAdhanDelayMinutes(kastamonuDec6) in 20L..50L)
+
+        // During Ramadan, Diyanet mode automatically falls back to exact İmsak (+0 dk)
+        val ramadanStart = HijriCalendarConverter.findNextRamadanStart(LocalDate.of(2026, 12, 6))
+        val kastamonuRamadan = PrayerTimeCalculator.calculate(
+            date = ramadanStart.plusDays(3),
+            latitude = 41.3887,
+            longitude = 33.7827,
+            timezoneId = "Europe/Istanbul",
+            method = CalculationMethod.DIYANET
+        )
+        assertEquals(
+            kastamonuRamadan.zonedDateTime(PrayerType.IMSAK),
+            diyanetSettings.resolveSabahAdhanTime(kastamonuRamadan)
+        )
+        assertEquals(0L, diyanetSettings.effectiveSabahAdhanDelayMinutes(kastamonuRamadan))
+
+        // Custom AFTER_IMSAK mode: +0, +33, and +90 (clamped before Güneş - 5 dk)
+        val zeroSettings = AppSettings(sabahAdhanMode = SabahAdhanMode.AFTER_IMSAK, sabahAdhanDelayMinutes = 0)
+        assertEquals(imsak, zeroSettings.resolveSabahAdhanTime(kastamonuDec6))
+
+        val plus33Settings = AppSettings(sabahAdhanMode = SabahAdhanMode.AFTER_IMSAK, sabahAdhanDelayMinutes = 33)
+        assertEquals(imsak.plusMinutes(33), plus33Settings.resolveSabahAdhanTime(kastamonuDec6))
+        assertEquals(33L, plus33Settings.effectiveSabahAdhanDelayMinutes(kastamonuDec6))
+
+        val clampedSettings = AppSettings(sabahAdhanMode = SabahAdhanMode.AFTER_IMSAK, sabahAdhanDelayMinutes = 120)
+        assertFalse(clampedSettings.resolveSabahAdhanTime(kastamonuDec6).isAfter(gunes.minusMinutes(5)))
+    }
+
+    @Test
+    fun perPrayer15MinAnd5MinWarningsToggleIndependently() {
+        val base = AppSettings()
+        assertTrue(base.isWarn15EnabledFor(PrayerType.GUNES))
+        assertTrue(base.isWarn5EnabledFor(PrayerType.GUNES))
+
+        // Disable 15m for GUNES only; 5m for GUNES and both for AKSAM stay on
+        val s1 = base.withWarn15ForPrayer(PrayerType.GUNES, false)
+        assertFalse(s1.isWarn15EnabledFor(PrayerType.GUNES))
+        assertTrue(s1.isWarn5EnabledFor(PrayerType.GUNES))
+        assertTrue(s1.hasAnyPreWarningFor(PrayerType.GUNES))
+        assertTrue(s1.isWarn15EnabledFor(PrayerType.AKSAM))
+
+        // Disable both 15m and 5m for IMSAK
+        val s2 = s1
+            .withWarn15ForPrayer(PrayerType.IMSAK, false)
+            .withWarn5ForPrayer(PrayerType.IMSAK, false)
+        assertFalse(s2.hasAnyPreWarningFor(PrayerType.IMSAK))
+        assertTrue(s2.isWarn15EnabledFor(PrayerType.OGLE))
+        assertTrue(s2.isWarn5EnabledFor(PrayerType.OGLE))
+
+        // Master switch off disables all 15m; toggling one prayer back on re-enables master switch
+        val s3 = s2.copy(warn15MinEnabled = false)
+        assertFalse(s3.isWarn15EnabledFor(PrayerType.AKSAM))
+        assertTrue(s3.isWarn5EnabledFor(PrayerType.AKSAM))
+
+        val s4 = s3.withWarn15ForPrayer(PrayerType.IMSAK, true)
+        assertTrue(s4.warn15MinEnabled)
+        assertTrue(s4.isWarn15EnabledFor(PrayerType.IMSAK))
     }
 }
