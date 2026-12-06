@@ -86,6 +86,7 @@ import com.namazvakti.app.data.KazaRepository
 import com.namazvakti.app.data.KazaTrackerState
 import com.namazvakti.app.data.ReligiousGuideData
 import com.namazvakti.app.domain.KazaCalculator
+import com.namazvakti.app.model.LocationInfo
 import com.namazvakti.app.ui.theme.EmeraldDeep
 import com.namazvakti.app.ui.theme.EmeraldLight
 import com.namazvakti.app.ui.theme.EmeraldPrimary
@@ -100,35 +101,37 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-fun RehberScreen(kazaRepository: KazaRepository) {
-    var subTab by remember { mutableIntStateOf(0) } // 0 = Kaza, 1 = Dini Bilgiler, 2 = Tesbih & Günler
+fun RehberScreen(
+    kazaRepository: KazaRepository,
+    location: LocationInfo,
+    onOpenImsakiye: () -> Unit
+) {
+    var subTab by remember { mutableIntStateOf(0) } // 0 = Kaza, 1 = Dualar, 2 = Bilgiler & Tesbih, 3 = Araçlar
     val kazaState by kazaRepository.state.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Clean 3-part segmented top switcher
+        // Clean 4-part segmented top switcher
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
-            SegmentedButton(
-                selected = subTab == 0,
-                onClick = { subTab = 0 },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
-                label = { Text("Kaza Hesabı", maxLines = 1) }
-            )
-            SegmentedButton(
-                selected = subTab == 1,
-                onClick = { subTab = 1 },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
-                label = { Text("Dini Bilgiler", maxLines = 1) }
-            )
-            SegmentedButton(
-                selected = subTab == 2,
-                onClick = { subTab = 2 },
-                shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
-                label = { Text("Tesbih", maxLines = 1) }
-            )
+            val labels = listOf("Kaza", "Dualar", "Bilgiler", "Araçlar")
+            labels.forEachIndexed { idx, label ->
+                SegmentedButton(
+                    selected = subTab == idx,
+                    onClick = { subTab = idx },
+                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = labels.size),
+                    label = {
+                        Text(
+                            text = label,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                )
+            }
         }
 
         when (subTab) {
@@ -136,10 +139,50 @@ fun RehberScreen(kazaRepository: KazaRepository) {
                 state = kazaState,
                 repository = kazaRepository
             )
-            1 -> ReligiousGuideTab()
-            2 -> TesbihAndDaysTab(
+            1 -> PrayersAndDhikrTab()
+            2 -> KnowledgeAndTesbihTab(
                 state = kazaState,
                 repository = kazaRepository
+            )
+            3 -> IslamicToolsTab(
+                location = location,
+                onOpenImsakiye = onOpenImsakiye
+            )
+        }
+    }
+}
+
+@Composable
+private fun KnowledgeAndTesbihTab(
+    state: KazaTrackerState,
+    repository: KazaRepository
+) {
+    var innerTab by remember { mutableIntStateOf(0) } // 0 = Fıkıh Rehberi, 1 = Tesbih & Dini Günler
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = innerTab == 0,
+                onClick = { innerTab = 0 },
+                label = { Text("Fıkıh Rehberi") }
+            )
+            FilterChip(
+                selected = innerTab == 1,
+                onClick = { innerTab = 1 },
+                label = { Text("Tesbih & Dini Günler") }
+            )
+        }
+        if (innerTab == 0) {
+            ReligiousGuideTab()
+        } else {
+            TesbihAndDaysTab(
+                state = state,
+                repository = repository
             )
         }
     }

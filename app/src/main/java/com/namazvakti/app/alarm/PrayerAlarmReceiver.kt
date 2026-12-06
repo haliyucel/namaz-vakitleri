@@ -168,6 +168,45 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     }
                 }
 
+                ACTION_SAHUR_ALARM -> {
+                    val imsakText = intent.getStringExtra(EXTRA_PRAYER_TIME_TEXT) ?: ""
+                    val leadMins = intent.getIntExtra(EXTRA_SAHUR_LEAD_MINUTES, settings.sahurMinutesBefore)
+                    val targetMillis = intent.getLongExtra(EXTRA_TARGET_TIME_MILLIS, 0L)
+                    if (targetMillis > 0L) {
+                        CountdownNotificationHelper.postCountdownNotification(
+                            context = context,
+                            id = CountdownNotificationHelper.SAHUR_ALARM_ID,
+                            badge = "SAHUR UYANMA ALARMI",
+                            title = "Sahur Vakti • İmsak'a $leadMins dk Kaldı",
+                            subtitle = "İmsak saati: $imsakText",
+                            detail = "${settings.location.displayTitle} için sahur hazırlık uyarısı; imsak girene kadar geri sayar.",
+                            targetWallMillis = targetMillis,
+                            style = CountdownNotificationStyle.PRAYER,
+                            enableFullScreen = settings.fullScreenWarningEnabled
+                        )
+                    } else {
+                        postWarningNotification(
+                            context = context,
+                            id = CountdownNotificationHelper.SAHUR_ALARM_ID,
+                            title = "Sahur Vakti • İmsak'a $leadMins dk Kaldı",
+                            message = "${settings.location.displayTitle} için imsak vakti saat $imsakText."
+                        )
+                    }
+                }
+
+                ACTION_KANDIL_REMINDER -> {
+                    val name = intent.getStringExtra(EXTRA_KANDIL_NAME) ?: "Mübarek Gün"
+                    val hijri = intent.getStringExtra(EXTRA_KANDIL_HIJRI) ?: ""
+                    val suffix = if (hijri.isNotBlank()) " ($hijri)" else ""
+                    postWarningNotification(
+                        context = context,
+                        id = CountdownNotificationHelper.KANDIL_REMINDER_ID,
+                        title = "Yarın $name",
+                        message = "Yarın $name$suffix. Mübarek gün ve geceniz hayırlara vesile olsun."
+                    )
+                    PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
+                }
+
                 ACTION_TEST_WARNING -> {
                     val isKerahat = intent.getBooleanExtra(EXTRA_TEST_IS_KERAHAT, false)
                     val (nextId, prevId) = CountdownNotificationHelper.nextTestId(isKerahat)
@@ -336,6 +375,8 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         const val ACTION_KERAHAT_START = "com.namazvakti.app.ACTION_KERAHAT_START"
         const val ACTION_KERAHAT_END = "com.namazvakti.app.ACTION_KERAHAT_END"
         const val ACTION_FRIDAY_REMINDER = "com.namazvakti.app.ACTION_FRIDAY_REMINDER"
+        const val ACTION_SAHUR_ALARM = "com.namazvakti.app.ACTION_SAHUR_ALARM"
+        const val ACTION_KANDIL_REMINDER = "com.namazvakti.app.ACTION_KANDIL_REMINDER"
         const val ACTION_PRAYER_TIME = "com.namazvakti.app.ACTION_PRAYER_TIME"
         const val ACTION_TEST_WARNING = "com.namazvakti.app.ACTION_TEST_WARNING"
         const val ACTION_TEST_ENTER_SILENT = "com.namazvakti.app.ACTION_TEST_ENTER_SILENT"
@@ -349,6 +390,9 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_KERAHAT_END_TEXT = "kerahat_end_text"
         const val EXTRA_TARGET_TIME_MILLIS = "target_time_millis"
         const val EXTRA_FRIDAY_LEAD_MINUTES = "friday_lead_minutes"
+        const val EXTRA_SAHUR_LEAD_MINUTES = "sahur_lead_minutes"
+        const val EXTRA_KANDIL_NAME = "kandil_name"
+        const val EXTRA_KANDIL_HIJRI = "kandil_hijri"
         const val EXTRA_TEST_DURATION_SECONDS = "test_duration_seconds"
         const val EXTRA_TEST_IS_KERAHAT = "test_is_kerahat"
     }

@@ -1,5 +1,6 @@
 package com.namazvakti.app.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,12 +22,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Mosque
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -38,6 +44,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +54,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -55,11 +63,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.namazvakti.app.BuildConfig
 import com.namazvakti.app.alarm.AutoSilentStatus
+import com.namazvakti.app.data.DailyWisdom
+import com.namazvakti.app.data.IslamicLibraryData
+import com.namazvakti.app.domain.HijriCalendarConverter
 import com.namazvakti.app.domain.KerahatCalculator
 import com.namazvakti.app.domain.KerahatWindow
 import com.namazvakti.app.model.AppSettings
@@ -101,6 +116,8 @@ fun PrayerTimesScreen(
     updateState: UpdateUiState,
     onOpenLocationPicker: () -> Unit,
     onRefresh: () -> Unit,
+    onOpenImsakiye: () -> Unit,
+    onToggleFastingMode: (Boolean) -> Unit,
     onInstallDownloadedUpdate: () -> Unit,
     onStopAdhan: () -> Unit,
     onManualRestoreSound: () -> Unit,
@@ -109,6 +126,7 @@ fun PrayerTimesScreen(
     onOpenDndSettings: () -> Unit,
     onOpenFullScreenSettings: () -> Unit
 ) {
+    val context = LocalContext.current
     var showTomorrow by remember { mutableStateOf(false) }
 
     val zone = remember(todayPrayers.timezoneId) {
@@ -117,6 +135,16 @@ fun PrayerTimesScreen(
     val nowZdt = Instant.ofEpochMilli(nowEpochMillis).atZone(zone)
     val countdownInfo = remember(todayPrayers, tomorrowPrayers, nowEpochMillis / 1000L) {
         computeNextPrayer(todayPrayers, tomorrowPrayers, nowZdt)
+    }
+    val isRamadanNow = remember(todayPrayers.date) {
+        HijriCalendarConverter.isRamadan(todayPrayers.date)
+    }
+    val showFastingCard = isRamadanNow || settings.ramadanFastingModeEnabled
+    val fastingCountdown = remember(todayPrayers, tomorrowPrayers, nowEpochMillis / 1000L, showFastingCard) {
+        if (showFastingCard) computeFastingCountdown(todayPrayers, tomorrowPrayers, nowZdt) else null
+    }
+    val dailyWisdom = remember(todayPrayers.date) {
+        IslamicLibraryData.dailyWisdomFor(todayPrayers.date)
     }
 
     val displayedDay = if (showTomorrow) tomorrowPrayers else todayPrayers
@@ -157,7 +185,7 @@ fun PrayerTimesScreen(
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
-                        text = "Yapımcı: ${GitHubUpdateManager.DEVELOPER_NAME}",
+                        text = "Yapımcı: ${GitHubUpdateManager.DEVELOPER_NAME} • v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -182,6 +210,50 @@ fun PrayerTimesScreen(
                 onOpenLocationPicker = onOpenLocationPicker,
                 onRefresh = onRefresh
             )
+        }
+
+        // 1.2 Quick Action Row: Aylık İmsakiye | Oruç Sayacı | Yakın Camiler
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickActionPill(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.CalendarMonth,
+                    label = "İmsakiye",
+                    active = false,
+                    onClick = onOpenImsakiye
+                )
+                QuickActionPill(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.NightsStay,
+                    label = if (showFastingCard) "Oruç Açık" else "Oruç Sayacı",
+                    active = showFastingCard,
+                    onClick = { onToggleFastingMode(!settings.ramadanFastingModeEnabled) }
+                )
+                QuickActionPill(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.Mosque,
+                    label = "Yakın Camiler",
+                    active = false,
+                    onClick = { openNearbyMosquesMap(context, settings.location) }
+                )
+            }
+        }
+
+        // 1.3 Live Ramadan / Fasting Countdown Card (İftar / Sahur Sayacı)
+        if (fastingCountdown != null) {
+            item {
+                RamadanFastingCard(
+                    info = fastingCountdown,
+                    isRamadan = isRamadanNow,
+                    sahurAlarmEnabled = settings.sahurAlarmEnabled,
+                    sahurMinutesBefore = settings.sahurMinutesBefore,
+                    timeFmt = timeFmt,
+                    onOpenImsakiye = onOpenImsakiye
+                )
+            }
         }
 
         // 1.5 Automatic Update Download / Install Banner (no GitHub branding)
@@ -490,6 +562,22 @@ fun PrayerTimesScreen(
             }
         }
 
+        // 6.8 Daily Ayah / Hadith / Dua Card with 1-tap Share
+        item {
+            DailyWisdomCard(
+                wisdom = dailyWisdom,
+                onShare = { shareText ->
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, shareText)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(intent, "Paylaş"))
+                    }
+                }
+            )
+        }
+
         // 7. Source & Active Features Summary Footer
         item {
             Column(
@@ -508,6 +596,8 @@ fun PrayerTimesScreen(
                     if (settings.warn15MinEnabled) add("15 dk uyarı")
                     if (settings.warn5MinEnabled) add("5 dk uyarı")
                     if (settings.kerahatAlertEnabled) add("Kerahat uyarısı")
+                    if (settings.sahurAlarmEnabled) add("Sahur alarmı (${settings.sahurMinutesBefore} dk)")
+                    if (settings.kandilReminderEnabled) add("Kandil hatırlatıcısı")
                     if (settings.adhanEnabled) add("Ezan açık")
                     if (settings.autoSilentEnabled && settings.autoSilentPrayers.isNotEmpty()) {
                         val activeMins = settings.autoSilentPrayers.map {
@@ -1080,4 +1170,307 @@ private fun computeNextPrayer(
         formattedRemaining = formatted,
         progressFraction = progress
     )
+}
+
+@Composable
+private fun QuickActionPill(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onClick() },
+        shape = RoundedCornerShape(14.dp),
+        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = if (active) 1.2.dp else 0.6.dp,
+            color = if (active) GoldAccent else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+private data class FastingCountdownInfo(
+    val isWaitingForIftar: Boolean,
+    val title: String,
+    val formattedRemaining: String,
+    val progressFraction: Float,
+    val sahurTime: ZonedDateTime,
+    val iftarTime: ZonedDateTime
+)
+
+private fun computeFastingCountdown(
+    today: PrayerDay,
+    tomorrow: PrayerDay,
+    now: ZonedDateTime
+): FastingCountdownInfo {
+    val todayImsak = today.zonedDateTime(PrayerType.IMSAK)
+    val todayIftar = today.zonedDateTime(PrayerType.AKSAM)
+    val tomorrowImsak = tomorrow.zonedDateTime(PrayerType.IMSAK)
+    val tomorrowIftar = tomorrow.zonedDateTime(PrayerType.AKSAM)
+
+    return if (!now.isBefore(todayImsak) && now.isBefore(todayIftar)) {
+        val rem = Duration.between(now, todayIftar).coerceAtLeast(Duration.ZERO)
+        val total = Duration.between(todayImsak, todayIftar).seconds.coerceAtLeast(1L)
+        val elapsed = Duration.between(todayImsak, now).seconds.coerceIn(0L, total)
+        FastingCountdownInfo(
+            isWaitingForIftar = true,
+            title = "İftara Kalan Süre",
+            formattedRemaining = formatHms(rem),
+            progressFraction = (elapsed.toFloat() / total.toFloat()).coerceIn(0f, 1f),
+            sahurTime = todayImsak,
+            iftarTime = todayIftar
+        )
+    } else if (now.isBefore(todayImsak)) {
+        val prevIftar = todayIftar.minusDays(1)
+        val rem = Duration.between(now, todayImsak).coerceAtLeast(Duration.ZERO)
+        val total = Duration.between(prevIftar, todayImsak).seconds.coerceAtLeast(1L)
+        val elapsed = Duration.between(prevIftar, now).seconds.coerceIn(0L, total)
+        FastingCountdownInfo(
+            isWaitingForIftar = false,
+            title = "Sahura (İmsak) Kalan Süre",
+            formattedRemaining = formatHms(rem),
+            progressFraction = (elapsed.toFloat() / total.toFloat()).coerceIn(0f, 1f),
+            sahurTime = todayImsak,
+            iftarTime = todayIftar
+        )
+    } else {
+        val rem = Duration.between(now, tomorrowImsak).coerceAtLeast(Duration.ZERO)
+        val total = Duration.between(todayIftar, tomorrowImsak).seconds.coerceAtLeast(1L)
+        val elapsed = Duration.between(todayIftar, now).seconds.coerceIn(0L, total)
+        FastingCountdownInfo(
+            isWaitingForIftar = false,
+            title = "Sahura (İmsak) Kalan Süre",
+            formattedRemaining = formatHms(rem),
+            progressFraction = (elapsed.toFloat() / total.toFloat()).coerceIn(0f, 1f),
+            sahurTime = tomorrowImsak,
+            iftarTime = tomorrowIftar
+        )
+    }
+}
+
+private fun formatHms(duration: Duration): String {
+    val h = duration.toHours()
+    val m = duration.toMinutes() % 60
+    val s = duration.seconds % 60
+    return String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
+}
+
+@Composable
+private fun RamadanFastingCard(
+    info: FastingCountdownInfo,
+    isRamadan: Boolean,
+    sahurAlarmEnabled: Boolean,
+    sahurMinutesBefore: Int,
+    timeFmt: DateTimeFormatter,
+    onOpenImsakiye: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A2A3A)),
+        border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.65f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.NightsStay,
+                        contentDescription = null,
+                        tint = GoldSoft,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (isRamadan) "Ramazan • ${info.title}" else info.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = GoldAccent.copy(alpha = 0.22f),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { onOpenImsakiye() }
+                ) {
+                    Text(
+                        text = "İmsakiye",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = GoldSoft,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = info.formattedRemaining,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = GoldSoft
+                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "İmsak: ${info.sahurTime.format(timeFmt)}  •  İftar: ${info.iftarTime.format(timeFmt)}",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (sahurAlarmEnabled) {
+                        Text(
+                            text = "Sahur alarmı: $sahurMinutesBefore dk önce açık",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GoldSoft.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+            }
+
+            LinearProgressIndicator(
+                progress = { info.progressFraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = GoldSoft,
+                trackColor = Color.White.copy(alpha = 0.18f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DailyWisdomCard(
+    wisdom: DailyWisdom,
+    onShare: (String) -> Unit
+) {
+    var tab by remember { mutableIntStateOf(0) } // 0 = Ayet, 1 = Hadis, 2 = Dua
+
+    val activeTitle = when (tab) {
+        0 -> "Günün Ayeti"
+        1 -> "Günün Hadisi"
+        else -> "Günün Duası • ${wisdom.duaTitle}"
+    }
+    val activeBody = when (tab) {
+        0 -> "“${wisdom.ayahText}”"
+        1 -> "“${wisdom.hadithText}”"
+        else -> wisdom.duaText
+    }
+    val activeSource = when (tab) {
+        0 -> wisdom.ayahSource
+        1 -> wisdom.hadithSource
+        else -> "Namaz Vakitleri"
+    }
+
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = GoldAccent,
+                    modifier = Modifier.size(19.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = activeTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(
+                    onClick = {
+                        val sharePayload = "$activeTitle\n\n$activeBody\n— $activeSource"
+                        onShare(sharePayload)
+                    },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = "Paylaş",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Ayet", "Hadis", "Dua").forEachIndexed { idx, label ->
+                    FilterChip(
+                        selected = tab == idx,
+                        onClick = { tab = idx },
+                        label = { Text(label) }
+                    )
+                }
+            }
+
+            Text(
+                text = activeBody,
+                style = MaterialTheme.typography.bodyMedium,
+                fontStyle = if (tab != 2) FontStyle.Italic else FontStyle.Normal,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Text(
+                text = "— $activeSource",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
 }

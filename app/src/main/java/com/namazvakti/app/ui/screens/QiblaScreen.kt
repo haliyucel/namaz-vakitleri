@@ -6,6 +6,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,8 +26,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,6 +51,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -60,11 +66,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.namazvakti.app.domain.QiblaCalculator
+import com.namazvakti.app.domain.SolarPosition
 import com.namazvakti.app.model.LocationInfo
+import com.namazvakti.app.ui.theme.EmeraldDeep
 import com.namazvakti.app.ui.theme.EmeraldLight
 import com.namazvakti.app.ui.theme.EmeraldPrimary
 import com.namazvakti.app.ui.theme.GoldAccent
 import com.namazvakti.app.ui.theme.GoldSoft
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -86,6 +95,19 @@ fun QiblaScreen(location: LocationInfo) {
     }
     val cardinal = remember(qiblaBearing) {
         QiblaCalculator.cardinalDirectionTr(qiblaBearing)
+    }
+    var nowMinute by remember { mutableLongStateOf(System.currentTimeMillis() / 60_000L) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMinute = System.currentTimeMillis() / 60_000L
+            delay(30_000L)
+        }
+    }
+    val solarPos = remember(location.latitude, location.longitude, nowMinute) {
+        QiblaCalculator.solarPosition(nowMinute * 60_000L, location.latitude, location.longitude)
+    }
+    val geodesicPoints = remember(location.latitude, location.longitude) {
+        QiblaCalculator.geodesicPointsToKaaba(location.latitude, location.longitude, steps = 24)
     }
     val magneticDeclination = remember(location.latitude, location.longitude) {
         runCatching {
@@ -277,6 +299,7 @@ fun QiblaScreen(location: LocationInfo) {
             QiblaCompassCanvas(
                 trueHeadingDeg = if (hasCompassSensor) trueHeading.toFloat() else 0f,
                 qiblaBearingDeg = qiblaBearing.toFloat(),
+                sunAzimuthDeg = if (solarPos.isDaylight) solarPos.azimuthDeg.toFloat() else null,
                 isAligned = isAligned
             )
         }
@@ -332,6 +355,198 @@ fun QiblaScreen(location: LocationInfo) {
                 )
             }
         }
+
+        // Sun Verification & Geodesic Map Line Card
+        QiblaSunAndMapCard(
+            location = location,
+            qiblaBearing = qiblaBearing,
+            cardinal = cardinal,
+            solarPos = solarPos,
+            geodesicPoints = geodesicPoints,
+            onOpenMap = { openQiblaLocationOnMap(context, location) }
+        )
+    }
+}
+
+@Composable
+private fun QiblaSunAndMapCard(
+    location: LocationInfo,
+    qiblaBearing: Double,
+    cardinal: String,
+    solarPos: SolarPosition,
+    geodesicPoints: List<Pair<Double, Double>>,
+    onOpenMap: () -> Unit
+) {
+    val sunCardinal = remember(solarPos.azimuthDeg) {
+        QiblaCalculator.cardinalDirectionTr(solarPos.azimuthDeg)
+    }
+
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(0.8.dp, GoldAccent.copy(alpha = 0.55f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.WbSunny,
+                    contentDescription = null,
+                    tint = Color(0xFFF59E0B)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Güneş Doğrulaması ve Kâbe Harita Çizgisi",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Text(
+                text = if (solarPos.isDaylight) {
+                    "Anlık Güneş Yönü: ${solarPos.azimuthDeg.roundToInt()}° $sunCardinal (Yükseklik: ${solarPos.altitudeDeg.roundToInt()}°). Bina içi manyetik sapma şüphesinde, pusula halkasındaki sarı Güneş işaretinin gökyüzündeki gerçek güneşle aynı yöne baktığını doğrulayın."
+                } else {
+                    "Güneş şu an ufkun altında (${solarPos.altitudeDeg.roundToInt()}°). Gündüz saatlerinde pusula halkasında canlı Güneş doğrulama işareti görünür."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            // Offline Geodesic Great-Circle Map Line Canvas
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = EmeraldDeep,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(168.dp)
+            ) {
+                GeodesicQiblaMapCanvas(
+                    points = geodesicPoints,
+                    originLabel = location.district.ifBlank { location.province },
+                    bearingLabel = "${qiblaBearing.roundToInt()}° $cardinal"
+                )
+            }
+
+            FilledTonalButton(
+                onClick = onOpenMap,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Rounded.Map, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Haritada Kâbe Yönünü Aç")
+            }
+        }
+    }
+}
+
+@Composable
+private fun GeodesicQiblaMapCanvas(
+    points: List<Pair<Double, Double>>,
+    originLabel: String,
+    bearingLabel: String
+) {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        if (points.size < 2) return@Canvas
+        val padX = 28.dp.toPx()
+        val padY = 26.dp.toPx()
+        val drawW = (size.width - padX * 2f).coerceAtLeast(10f)
+        val drawH = (size.height - padY * 2f).coerceAtLeast(10f)
+
+        // Subtle coordinate grid
+        val gridColor = Color.White.copy(alpha = 0.12f)
+        for (i in 1..3) {
+            val gx = padX + drawW * i / 4f
+            drawLine(gridColor, Offset(gx, padY * 0.5f), Offset(gx, size.height - padY * 0.5f), strokeWidth = 1.dp.toPx())
+            val gy = padY + drawH * i / 4f
+            drawLine(gridColor, Offset(padX * 0.5f, gy), Offset(size.width - padX * 0.5f, gy), strokeWidth = 1.dp.toPx())
+        }
+
+        val minLat = points.minOf { it.first }
+        val maxLat = points.maxOf { it.first }
+        val minLon = points.minOf { it.second }
+        val maxLon = points.maxOf { it.second }
+        val spanLat = (maxLat - minLat).coerceAtLeast(2.0)
+        val spanLon = (maxLon - minLon).coerceAtLeast(2.0)
+
+        fun toOffset(lat: Double, lon: Double): Offset {
+            val nx = ((lon - minLon) / spanLon).toFloat()
+            val ny = (1.0 - (lat - minLat) / spanLat).toFloat()
+            return Offset(padX + nx * drawW, padY + ny * drawH)
+        }
+
+        val offsets = points.map { (lat, lon) -> toOffset(lat, lon) }
+        val path = Path().apply {
+            moveTo(offsets.first().x, offsets.first().y)
+            for (i in 1 until offsets.size) {
+                lineTo(offsets[i].x, offsets[i].y)
+            }
+        }
+
+        drawPath(
+            path = path,
+            color = GoldSoft,
+            style = Stroke(
+                width = 3.dp.toPx(),
+                cap = StrokeCap.Round,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+            )
+        )
+
+        val origin = offsets.first()
+        val kaaba = offsets.last()
+
+        // Origin marker (user)
+        drawCircle(color = Color(0xFF4ADE80).copy(alpha = 0.28f), radius = 12.dp.toPx(), center = origin)
+        drawCircle(color = Color(0xFF4ADE80), radius = 5.5.dp.toPx(), center = origin)
+
+        // Kaaba marker (Makkah)
+        val kSize = 14.dp.toPx()
+        drawCircle(color = GoldSoft.copy(alpha = 0.28f), radius = 14.dp.toPx(), center = kaaba)
+        drawRect(
+            color = Color(0xFF111111),
+            topLeft = Offset(kaaba.x - kSize / 2f, kaaba.y - kSize / 2f),
+            size = Size(kSize, kSize)
+        )
+        drawRect(
+            color = GoldSoft,
+            topLeft = Offset(kaaba.x - kSize / 2f, kaaba.y - kSize / 2f + kSize * 0.25f),
+            size = Size(kSize, kSize * 0.2f)
+        )
+
+        // Labels (N badge, origin, Kaaba, bearing)
+        val labelPaint = android.graphics.Paint().apply {
+            color = android.graphics.Color.WHITE
+            textSize = 11.dp.toPx()
+            isAntiAlias = true
+            isFakeBoldText = true
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+        val goldPaint = android.graphics.Paint(labelPaint).apply {
+            color = android.graphics.Color.rgb(245, 215, 130)
+        }
+        drawContext.canvas.nativeCanvas.drawText("K ↑", size.width - 22.dp.toPx(), 18.dp.toPx(), goldPaint)
+        drawContext.canvas.nativeCanvas.drawText("Büyük Daire Hattı • $bearingLabel", size.width / 2f, 18.dp.toPx(), goldPaint)
+
+        val originTextY = if (origin.y < size.height / 2f) origin.y + 22.dp.toPx() else origin.y - 14.dp.toPx()
+        drawContext.canvas.nativeCanvas.drawText(
+            originLabel.take(16),
+            origin.x.coerceIn(48.dp.toPx(), size.width - 48.dp.toPx()),
+            originTextY,
+            labelPaint
+        )
+
+        val kaabaTextY = if (kaaba.y < size.height / 2f) kaaba.y + 24.dp.toPx() else kaaba.y - 16.dp.toPx()
+        drawContext.canvas.nativeCanvas.drawText(
+            "Kâbe (Mekke)",
+            kaaba.x.coerceIn(52.dp.toPx(), size.width - 52.dp.toPx()),
+            kaabaTextY,
+            goldPaint
+        )
     }
 }
 
@@ -370,6 +585,7 @@ private fun CompassStatCard(modifier: Modifier = Modifier, title: String, value:
 private fun QiblaCompassCanvas(
     trueHeadingDeg: Float,
     qiblaBearingDeg: Float,
+    sunAzimuthDeg: Float?,
     isAligned: Boolean
 ) {
     val ringColor = if (isAligned) EmeraldLight else GoldAccent
@@ -483,6 +699,31 @@ private fun QiblaCompassCanvas(
                     color = GoldSoft,
                     topLeft = Offset(kaabaTopLeft.x, kaabaTopLeft.y + kaabaSize * 0.28f),
                     size = Size(kaabaSize, kaabaSize * 0.18f)
+                )
+            }
+
+            // Live daytime Sun verification orb on rotating ring
+            if (sunAzimuthDeg != null) {
+                val sunRad = sunAzimuthDeg * PI / 180.0
+                val sunR = radius - 14.dp.toPx()
+                val sunCenter = Offset(
+                    center.x + (sunR * sin(sunRad)).toFloat(),
+                    center.y - (sunR * cos(sunRad)).toFloat()
+                )
+                drawCircle(
+                    color = Color(0xFFF59E0B).copy(alpha = 0.28f),
+                    radius = 12.dp.toPx(),
+                    center = sunCenter
+                )
+                drawCircle(
+                    color = Color(0xFFFBBF24),
+                    radius = 7.dp.toPx(),
+                    center = sunCenter
+                )
+                drawCircle(
+                    color = Color(0xFFFFFBEB),
+                    radius = 3.2.dp.toPx(),
+                    center = sunCenter
                 )
             }
         }

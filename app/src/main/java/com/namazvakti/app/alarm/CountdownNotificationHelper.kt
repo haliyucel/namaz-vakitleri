@@ -77,6 +77,8 @@ object CountdownNotificationHelper {
 
     private const val TAG = "CountdownNotif"
     const val FRIDAY_REMINDER_ID = 3500
+    const val SAHUR_ALARM_ID = 3600
+    const val KANDIL_REMINDER_ID = 3700
     private val testIdToggle = AtomicInteger(0)
 
     fun prayerWarn15Id(prayer: PrayerType): Int = 3100 + prayer.ordinal

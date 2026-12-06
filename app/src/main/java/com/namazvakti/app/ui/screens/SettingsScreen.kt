@@ -189,6 +189,41 @@ fun SettingsScreen(
                         }
                     }
                 }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                SwitchRow(
+                    title = "Sahur uyanma alarmı",
+                    subtitle = "İmsak vaktinden ${settings.sahurMinutesBefore} dk önce tam ekran alarm ve bildirimle uyandırır",
+                    checked = settings.sahurAlarmEnabled,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings { it.copy(sahurAlarmEnabled = enabled) }
+                    }
+                )
+                if (settings.sahurAlarmEnabled) {
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(30, 45, 60, 75, 90).forEach { mins ->
+                            FilterChip(
+                                selected = settings.sahurMinutesBefore == mins,
+                                onClick = {
+                                    onUpdateSettings { it.copy(sahurMinutesBefore = mins) }
+                                },
+                                label = { Text("$mins dk önce") }
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                SwitchRow(
+                    title = "Kandil ve mübarek gün hatırlatıcısı",
+                    subtitle = "Diyanet takvimindeki kandil ve mübarek günlerden 1 gün önce akşam 20:00'de uyarır",
+                    checked = settings.kandilReminderEnabled,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings { it.copy(kandilReminderEnabled = enabled) }
+                    }
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Uyarı verilecek vakitler:",

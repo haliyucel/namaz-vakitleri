@@ -75,6 +75,10 @@ class SettingsRepository(context: Context) {
             kerahatAlertEnabled = prefs.getBoolean(KEY_KERAHAT_ALERT, true),
             fridayReminderEnabled = prefs.getBoolean(KEY_FRIDAY_REMINDER, true),
             fridayReminderMinutesBefore = prefs.getInt(KEY_FRIDAY_MINUTES, 60).coerceIn(15, 180),
+            ramadanFastingModeEnabled = prefs.getBoolean(KEY_RAMADAN_FASTING_MODE, false),
+            sahurAlarmEnabled = prefs.getBoolean(KEY_SAHUR_ALARM_ENABLED, false),
+            sahurMinutesBefore = prefs.getInt(KEY_SAHUR_MINUTES_BEFORE, 60).coerceIn(20, 120),
+            kandilReminderEnabled = prefs.getBoolean(KEY_KANDIL_REMINDER_ENABLED, true),
             alertEnabledPrayers = loadPrayerSet(KEY_ALERT_PRAYERS, PrayerType.entries.toSet()),
             adhanEnabled = prefs.getBoolean(KEY_ADHAN_ENABLED, false),
             adhanEnabledPrayers = loadPrayerSet(KEY_ADHAN_PRAYERS, PrayerType.ADHAN_PRAYERS.toSet()),
@@ -104,6 +108,10 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_KERAHAT_ALERT, s.kerahatAlertEnabled)
             .putBoolean(KEY_FRIDAY_REMINDER, s.fridayReminderEnabled)
             .putInt(KEY_FRIDAY_MINUTES, s.fridayReminderMinutesBefore)
+            .putBoolean(KEY_RAMADAN_FASTING_MODE, s.ramadanFastingModeEnabled)
+            .putBoolean(KEY_SAHUR_ALARM_ENABLED, s.sahurAlarmEnabled)
+            .putInt(KEY_SAHUR_MINUTES_BEFORE, s.sahurMinutesBefore.coerceIn(20, 120))
+            .putBoolean(KEY_KANDIL_REMINDER_ENABLED, s.kandilReminderEnabled)
             .putStringSet(KEY_ALERT_PRAYERS, s.alertEnabledPrayers.map { it.name }.toSet())
             .putBoolean(KEY_ADHAN_ENABLED, s.adhanEnabled)
             .putStringSet(KEY_ADHAN_PRAYERS, s.adhanEnabledPrayers.map { it.name }.toSet())
@@ -147,6 +155,10 @@ class SettingsRepository(context: Context) {
         private const val KEY_KERAHAT_ALERT = "kerahat_alert"
         private const val KEY_FRIDAY_REMINDER = "friday_reminder"
         private const val KEY_FRIDAY_MINUTES = "friday_minutes"
+        private const val KEY_RAMADAN_FASTING_MODE = "ramadan_fasting_mode"
+        private const val KEY_SAHUR_ALARM_ENABLED = "sahur_alarm_enabled"
+        private const val KEY_SAHUR_MINUTES_BEFORE = "sahur_minutes_before"
+        private const val KEY_KANDIL_REMINDER_ENABLED = "kandil_reminder_enabled"
         private const val KEY_ALERT_PRAYERS = "alert_prayers"
         private const val KEY_ADHAN_ENABLED = "adhan_enabled"
         private const val KEY_ADHAN_PRAYERS = "adhan_prayers"

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import com.namazvakti.app.MainActivity
 import com.namazvakti.app.data.PrayerTimesRepository
+import com.namazvakti.app.data.ReligiousGuideData
 import com.namazvakti.app.domain.KerahatCalculator
 import com.namazvakti.app.domain.KerahatType
 import com.namazvakti.app.model.AppSettings
@@ -53,7 +54,9 @@ object PrayerAlarmScheduler {
                 cancelAlarm(appCtx, am, kerahatEndRequestCode(dayOffset, kerahat), PrayerAlarmReceiver.ACTION_KERAHAT_END)
             }
             cancelAlarm(appCtx, am, fridayRequestCode(dayOffset), PrayerAlarmReceiver.ACTION_FRIDAY_REMINDER)
+            cancelAlarm(appCtx, am, sahurRequestCode(dayOffset), PrayerAlarmReceiver.ACTION_SAHUR_ALARM)
         }
+        cancelAlarm(appCtx, am, REQ_KANDIL_REMINDER, PrayerAlarmReceiver.ACTION_KANDIL_REMINDER)
 
         // Schedule today's remaining + tomorrow's prayers
         for (dayOffset in 0..1) {
@@ -189,6 +192,59 @@ object PrayerAlarmScheduler {
                     )
                     setAlarmCompat(appCtx, am, triggerFriday, pi, useAlarmClock = true)
                 }
+            }
+
+            // 6. Sahur wake-up alarm (configured minutes before İmsak)
+            if (settings.sahurAlarmEnabled) {
+                val imsakZdt = prayerDay.zonedDateTime(PrayerType.IMSAK)
+                val imsakMillis = imsakZdt.toInstant().toEpochMilli()
+                val leadMins = settings.sahurMinutesBefore.coerceIn(20, 120)
+                val triggerSahur = imsakMillis - leadMins.toLong() * 60_000L
+                if (triggerSahur > nowMillis + 2_000L) {
+                    val intent = Intent(appCtx, PrayerAlarmReceiver::class.java).apply {
+                        action = PrayerAlarmReceiver.ACTION_SAHUR_ALARM
+                        putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_TIME_TEXT, imsakZdt.toLocalTime().format(TIME_FMT))
+                        putExtra(PrayerAlarmReceiver.EXTRA_SAHUR_LEAD_MINUTES, leadMins)
+                        putExtra(PrayerAlarmReceiver.EXTRA_TARGET_TIME_MILLIS, imsakMillis)
+                    }
+                    val pi = PendingIntent.getBroadcast(
+                        appCtx,
+                        sahurRequestCode(dayOffset),
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    setAlarmCompat(appCtx, am, triggerSahur, pi, useAlarmClock = true)
+                }
+            }
+        }
+
+        // 7. Next Kandil / Blessed Day eve reminder (1 day before at 20:00 local time)
+        if (settings.kandilReminderEnabled) {
+            val nextEvent = ReligiousGuideData.religiousDays
+                .mapNotNull { item ->
+                    val eveMillis = item.date.minusDays(1)
+                        .atTime(20, 0)
+                        .atZone(zone)
+                        .toInstant()
+                        .toEpochMilli()
+                    if (eveMillis > nowMillis + 2_000L) item to eveMillis else null
+                }
+                .minByOrNull { it.second }
+
+            if (nextEvent != null) {
+                val (item, triggerMillis) = nextEvent
+                val intent = Intent(appCtx, PrayerAlarmReceiver::class.java).apply {
+                    action = PrayerAlarmReceiver.ACTION_KANDIL_REMINDER
+                    putExtra(PrayerAlarmReceiver.EXTRA_KANDIL_NAME, item.name)
+                    putExtra(PrayerAlarmReceiver.EXTRA_KANDIL_HIJRI, item.hijriNote)
+                }
+                val pi = PendingIntent.getBroadcast(
+                    appCtx,
+                    REQ_KANDIL_REMINDER,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                setAlarmCompat(appCtx, am, triggerMillis, pi, useAlarmClock = false)
             }
         }
 
@@ -364,4 +420,9 @@ object PrayerAlarmScheduler {
 
     private fun fridayRequestCode(dayOffset: Int): Int =
         2600 + dayOffset
+
+    private fun sahurRequestCode(dayOffset: Int): Int =
+        2700 + dayOffset
+
+    private const val REQ_KANDIL_REMINDER = 2800
 }

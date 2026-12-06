@@ -54,6 +54,7 @@ import com.namazvakti.app.alarm.PrayerAlarmScheduler
 import com.namazvakti.app.data.GpsDetectionResult
 import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.service.AdhanPlaybackService
+import com.namazvakti.app.ui.screens.ImsakiyeDialog
 import com.namazvakti.app.ui.screens.LocationScreen
 import com.namazvakti.app.ui.screens.PermissionSummary
 import com.namazvakti.app.ui.screens.PrayerTimesScreen
@@ -111,6 +112,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
 
     var updateState by remember { mutableStateOf(UpdateUiState()) }
     var showInstallPermissionDialog by remember { mutableStateOf(false) }
+    var showImsakiyeDialog by remember { mutableStateOf(false) }
 
     fun installDownloadedApk(apkPath: String) {
         val file = File(apkPath)
@@ -427,6 +429,10 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                     updateState = updateState,
                     onOpenLocationPicker = { selectedTab = AppTab.LOCATION.ordinal },
                     onRefresh = { syncOnlinePrayers(forceRefresh = true) },
+                    onOpenImsakiye = { showImsakiyeDialog = true },
+                    onToggleFastingMode = { enabled ->
+                        updateAndReschedule { it.copy(ramadanFastingModeEnabled = enabled) }
+                    },
                     onInstallDownloadedUpdate = {
                         updateState.downloadedApkPath?.let { installDownloadedApk(it) }
                     },
@@ -464,7 +470,11 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
 
                 AppTab.QIBLA -> QiblaScreen(location = settings.location)
 
-                AppTab.REHBER -> RehberScreen(kazaRepository = app.kazaRepository)
+                AppTab.REHBER -> RehberScreen(
+                    kazaRepository = app.kazaRepository,
+                    location = settings.location,
+                    onOpenImsakiye = { showImsakiyeDialog = true }
+                )
 
                 AppTab.SETTINGS -> SettingsScreen(
                     settings = settings,
@@ -494,6 +504,14 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                 )
             }
         }
+    }
+
+    if (showImsakiyeDialog) {
+        ImsakiyeDialog(
+            settings = settings,
+            prayerTimesRepository = app.prayerTimesRepository,
+            onDismiss = { showImsakiyeDialog = false }
+        )
     }
 
     if (showInstallPermissionDialog && updateState.availableRelease != null) {

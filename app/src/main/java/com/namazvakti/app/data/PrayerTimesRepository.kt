@@ -45,6 +45,40 @@ class PrayerTimesRepository(context: Context) {
         )
     }
 
+    /** Instant full-month imsakiye list (uses cached Aladhan month if available, else offline astronomical math). */
+    fun getMonthPrayerDaysImmediate(
+        year: Int,
+        month: Int,
+        location: LocationInfo,
+        method: CalculationMethod
+    ): List<PrayerDay> {
+        val first = LocalDate.of(year, month, 1)
+        val length = first.lengthOfMonth()
+        val cached = readCachedMonth(year, month, location, method)
+        return (1..length).map { day ->
+            val targetDate = LocalDate.of(year, month, day)
+            if (cached != null) {
+                parseDayFromMonthJson(cached, targetDate, location.timezoneId, method)
+                    ?: PrayerTimeCalculator.calculate(targetDate, location.latitude, location.longitude, location.timezoneId, method)
+            } else {
+                PrayerTimeCalculator.calculate(targetDate, location.latitude, location.longitude, location.timezoneId, method)
+            }
+        }
+    }
+
+    /** Instant N-day imsakiye list starting at [startDate] (e.g. 30-day Ramadan imsakiye). */
+    fun getDaysInRangeImmediate(
+        startDate: LocalDate,
+        dayCount: Int,
+        location: LocationInfo,
+        method: CalculationMethod
+    ): List<PrayerDay> {
+        val safeCount = dayCount.coerceIn(1, 60)
+        return (0 until safeCount).map { offset ->
+            getPrayerDayImmediate(startDate.plusDays(offset.toLong()), location, method)
+        }
+    }
+
     /** Refreshes official monthly calendar from Aladhan API if not yet cached for this month/location/method. */
     suspend fun getOrFetchPrayerDay(
         date: LocalDate,
