@@ -258,16 +258,20 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     val prayer = PrayerType.fromNameOrNull(intent.getStringExtra(EXTRA_PRAYER_TYPE)) ?: return
                     val timeText = intent.getStringExtra(EXTRA_PRAYER_TIME_TEXT) ?: ""
                     val deferSabahAdhan = intent.getBooleanExtra(EXTRA_DEFER_SABAH_ADHAN, false)
+                    val silentRefreshOnly = intent.getBooleanExtra(EXTRA_SILENT_REFRESH_ONLY, false)
 
-                    if (deferSabahAdhan && prayer == PrayerType.IMSAK) {
+                    if (silentRefreshOnly) {
+                        PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
+                    } else if (deferSabahAdhan && prayer == PrayerType.IMSAK) {
                         val sabahTimeText = intent.getStringExtra(EXTRA_SABAH_ADHAN_TIME_TEXT) ?: ""
                         if (settings.hasAnyPreWarningFor(PrayerType.IMSAK) || settings.sahurAlarmEnabled) {
                             val suffix = if (sabahTimeText.isNotBlank()) " Sabah ezanı saat $sabahTimeText." else ""
                             postWarningNotification(
                                 context = context,
-                                id = 3300 + prayer.ordinal,
+                                id = PRAYER_ARRIVAL_NOTIF_ID,
                                 title = "İmsak Vakti Girdi ($timeText)",
-                                message = "${settings.location.displayTitle} için imsak vakti başladı.$suffix"
+                                message = "${settings.location.displayTitle} için imsak vakti başladı.$suffix",
+                                timeoutAfterMillis = 20L * 60_000L
                             )
                         }
                         PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
@@ -300,17 +304,18 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                             true
                         } else false
 
-                        // 3. If Adhan wasn't started, still notify prayer arrival clearly
-                        if (!adhanStarted) {
-                            val silentSuffix = if (silenced) {
-                                " Telefon $silentMinutes dk sessize alındı."
-                            } else ""
+                        // 3. Avoid duplicate notifications when Auto-Silent or Adhan already shows one;
+                        // otherwise reuse a single rolling prayer-arrival notification ID with auto-dismiss.
+                        if (!adhanStarted && !silenced) {
                             postWarningNotification(
                                 context = context,
-                                id = 3300 + prayer.ordinal,
+                                id = PRAYER_ARRIVAL_NOTIF_ID,
                                 title = "${prayer.displayName} Vakti Girdi ($timeText)",
-                                message = "${settings.location.displayTitle} için ${prayer.displayName.lowercase()} vakti.$silentSuffix"
+                                message = "${settings.location.displayTitle} için ${prayer.displayName.lowercase()} vakti.",
+                                timeoutAfterMillis = 20L * 60_000L
                             )
+                        } else if (silenced) {
+                            NotificationManagerCompat.from(context).cancel(PRAYER_ARRIVAL_NOTIF_ID)
                         }
 
                         // Keep alarms fresh for next days
@@ -320,35 +325,40 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
 
                 ACTION_SABAH_ADHAN -> {
                     val timeText = intent.getStringExtra(EXTRA_PRAYER_TIME_TEXT) ?: ""
-                    CountdownNotificationHelper.cancelPrayerCountdown(context, PrayerType.IMSAK)
+                    val silentRefreshOnly = intent.getBooleanExtra(EXTRA_SILENT_REFRESH_ONLY, false)
+                    if (silentRefreshOnly) {
+                        PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
+                    } else {
+                        CountdownNotificationHelper.cancelPrayerCountdown(context, PrayerType.IMSAK)
 
-                    val silentMinutes = settings.silentDurationFor(PrayerType.IMSAK)
-                    val silenced = if (settings.autoSilentEnabled && PrayerType.IMSAK in settings.autoSilentPrayers) {
-                        AutoSilentManager.enterSilentMode(
-                            context = context,
-                            prayerName = "Sabah",
-                            durationSeconds = silentMinutes * 60L
-                        )
-                    } else false
+                        val silentMinutes = settings.silentDurationFor(PrayerType.IMSAK)
+                        val silenced = if (settings.autoSilentEnabled && PrayerType.IMSAK in settings.autoSilentPrayers) {
+                            AutoSilentManager.enterSilentMode(
+                                context = context,
+                                prayerName = "Sabah",
+                                durationSeconds = silentMinutes * 60L
+                            )
+                        } else false
 
-                    val adhanStarted = if (settings.adhanEnabled && PrayerType.IMSAK in settings.adhanEnabledPrayers) {
-                        AdhanPlaybackService.start(context, PrayerType.IMSAK, isPreview = false)
-                        true
-                    } else false
+                        val adhanStarted = if (settings.adhanEnabled && PrayerType.IMSAK in settings.adhanEnabledPrayers) {
+                            AdhanPlaybackService.start(context, PrayerType.IMSAK, isPreview = false)
+                            true
+                        } else false
 
-                    if (!adhanStarted) {
-                        val silentSuffix = if (silenced) {
-                            " Telefon $silentMinutes dk sessize alındı."
-                        } else ""
-                        postWarningNotification(
-                            context = context,
-                            id = 3350,
-                            title = "Sabah Ezanı Okundu ($timeText)",
-                            message = "${settings.location.displayTitle} için sabah namazı vakti.$silentSuffix"
-                        )
+                        if (!adhanStarted && !silenced) {
+                            postWarningNotification(
+                                context = context,
+                                id = PRAYER_ARRIVAL_NOTIF_ID,
+                                title = "Sabah Ezanı Okundu ($timeText)",
+                                message = "${settings.location.displayTitle} için sabah namazı vakti.",
+                                timeoutAfterMillis = 20L * 60_000L
+                            )
+                        } else if (silenced) {
+                            NotificationManagerCompat.from(context).cancel(PRAYER_ARRIVAL_NOTIF_ID)
+                        }
+
+                        PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
                     }
-
-                    PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
                 }
 
                 ACTION_TEST_ENTER_SILENT -> {
@@ -377,7 +387,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 }
             }
 
-            // Update Home Screen Widget only when prayer/kerahat/date/time actually changed
+            // Update Home Screen Widget & Persistent Prayer Bar when prayer/kerahat/silent/date/time changes
             if (action in setOf(
                     Intent.ACTION_BOOT_COMPLETED,
                     Intent.ACTION_LOCKED_BOOT_COMPLETED,
@@ -388,10 +398,13 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     ACTION_PRAYER_TIME,
                     ACTION_SABAH_ADHAN,
                     ACTION_KERAHAT_START,
-                    ACTION_KERAHAT_END
+                    ACTION_KERAHAT_END,
+                    ACTION_RESTORE_SOUND,
+                    ACTION_MANUAL_RESTORE_SOUND
                 )
             ) {
                 PrayerWidgetProvider.updateAll(context)
+                OngoingPrayerNotificationHelper.update(context)
             }
         } finally {
             runCatching {
@@ -400,7 +413,13 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun postWarningNotification(context: Context, id: Int, title: String, message: String) {
+    private fun postWarningNotification(
+        context: Context,
+        id: Int,
+        title: String,
+        message: String,
+        timeoutAfterMillis: Long = 0L
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -413,7 +432,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notif = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_WARNINGS)
+        val builder = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_WARNINGS)
             .setSmallIcon(R.drawable.ic_stat_mosque)
             .setContentTitle(title)
             .setContentText(message)
@@ -425,7 +444,10 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(openIntent)
-            .build()
+        if (timeoutAfterMillis > 0L) {
+            builder.setTimeoutAfter(timeoutAfterMillis)
+        }
+        val notif = builder.build()
         runCatching {
             NotificationManagerCompat.from(context).notify(id, notif)
             CountdownNotificationHelper.triggerWarningVibration(context)
@@ -433,6 +455,8 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private const val PRAYER_ARRIVAL_NOTIF_ID = 3300
+
         const val ACTION_WARN_15 = "com.namazvakti.app.ACTION_WARN_15"
         const val ACTION_WARN_5 = "com.namazvakti.app.ACTION_WARN_5"
         const val ACTION_KERAHAT_START = "com.namazvakti.app.ACTION_KERAHAT_START"
@@ -460,6 +484,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_EVENT_LABEL = "event_label"
         const val EXTRA_DEFER_SABAH_ADHAN = "defer_sabah_adhan"
         const val EXTRA_SABAH_ADHAN_TIME_TEXT = "sabah_adhan_time_text"
+        const val EXTRA_SILENT_REFRESH_ONLY = "silent_refresh_only"
         const val EXTRA_TEST_DURATION_SECONDS = "test_duration_seconds"
         const val EXTRA_TEST_IS_KERAHAT = "test_is_kerahat"
     }

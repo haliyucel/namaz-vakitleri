@@ -130,8 +130,9 @@ class AutoSilentService : Service() {
         }
     }
 
-    private fun buildOngoingSilentNotification(prayerName: String, restoreAtMillis: Long) =
-        NotificationCompat.Builder(this, NotificationChannels.CHANNEL_AUTO_SILENT)
+    private fun buildOngoingSilentNotification(prayerName: String, restoreAtMillis: Long): android.app.Notification {
+        val timeoutMs = (restoreAtMillis - System.currentTimeMillis()).coerceAtLeast(1_000L)
+        return NotificationCompat.Builder(this, NotificationChannels.CHANNEL_AUTO_SILENT)
             .setSmallIcon(R.drawable.ic_stat_mosque)
             .setContentTitle("Sessiz Mod Aktif ($prayerName)")
             .setContentText(
@@ -139,12 +140,13 @@ class AutoSilentService : Service() {
                     Instant.ofEpochMilli(restoreAtMillis)
                         .atZone(ZoneId.systemDefault())
                         .format(DateTimeFormatter.ofPattern("HH:mm"))
-                } saatinde tekrar sesli moda geçecek."
+                } saatinde eski ses düzenine dönecek."
             )
             .setWhen(restoreAtMillis)
             .setShowWhen(true)
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
+            .setTimeoutAfter(timeoutMs)
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(
@@ -170,6 +172,7 @@ class AutoSilentService : Service() {
                 )
             )
             .build()
+    }
 
     private fun buildRestoringNotification() =
         NotificationCompat.Builder(this, NotificationChannels.CHANNEL_AUTO_SILENT)

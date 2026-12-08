@@ -99,6 +99,7 @@ class SettingsRepository(context: Context) {
             sahurAlarmEnabled = prefs.getBoolean(KEY_SAHUR_ALARM_ENABLED, false),
             sahurMinutesBefore = prefs.getInt(KEY_SAHUR_MINUTES_BEFORE, 60).coerceIn(20, 120),
             kandilReminderEnabled = prefs.getBoolean(KEY_KANDIL_REMINDER_ENABLED, true),
+            persistentPrayerBarEnabled = prefs.getBoolean(KEY_PERSISTENT_PRAYER_BAR, true),
             sabahAdhanMode = sabahMode,
             sabahAdhanDelayMinutes = sabahDelay,
             alertEnabledPrayers = warn15Prayers + warn5Prayers,
@@ -136,6 +137,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_SAHUR_ALARM_ENABLED, s.sahurAlarmEnabled)
             .putInt(KEY_SAHUR_MINUTES_BEFORE, s.sahurMinutesBefore.coerceIn(20, 120))
             .putBoolean(KEY_KANDIL_REMINDER_ENABLED, s.kandilReminderEnabled)
+            .putBoolean(KEY_PERSISTENT_PRAYER_BAR, s.persistentPrayerBarEnabled)
             .putString(KEY_SABAH_ADHAN_MODE, s.sabahAdhanMode.name)
             .putInt(
                 KEY_SABAH_ADHAN_DELAY,
@@ -193,6 +195,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_SAHUR_ALARM_ENABLED = "sahur_alarm_enabled"
         private const val KEY_SAHUR_MINUTES_BEFORE = "sahur_minutes_before"
         private const val KEY_KANDIL_REMINDER_ENABLED = "kandil_reminder_enabled"
+        private const val KEY_PERSISTENT_PRAYER_BAR = "persistent_prayer_bar"
         private const val KEY_SABAH_ADHAN_MODE = "sabah_adhan_mode"
         private const val KEY_SABAH_ADHAN_DELAY = "sabah_adhan_delay_min"
         private const val KEY_ALERT_PRAYERS = "alert_prayers"

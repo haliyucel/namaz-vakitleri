@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.namazvakti.app.alarm.AutoSilentManager
 import com.namazvakti.app.alarm.CountdownNotificationHelper
+import com.namazvakti.app.alarm.OngoingPrayerNotificationHelper
 import com.namazvakti.app.alarm.PrayerAlarmScheduler
 import com.namazvakti.app.data.GpsDetectionResult
 import com.namazvakti.app.model.AppSettings
@@ -180,6 +181,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
             if (event == Lifecycle.Event.ON_RESUME) {
                 permissions = readPermissions()
                 AutoSilentManager.syncState(activity)
+                OngoingPrayerNotificationHelper.update(activity)
                 val apkPath = updateState.downloadedApkPath
                 if (updateState.awaitingInstallPermission &&
                     !apkPath.isNullOrBlank() &&
@@ -251,6 +253,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
             )
             PrayerAlarmScheduler.rescheduleAll(activity, currentSettings, app.prayerTimesRepository)
             PrayerWidgetProvider.updateAll(activity)
+            OngoingPrayerNotificationHelper.update(activity)
             isRefreshing = false
         }
     }
@@ -263,6 +266,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
         val next = app.settingsRepository.update(transform)
         PrayerAlarmScheduler.rescheduleAll(activity, next, app.prayerTimesRepository)
         PrayerWidgetProvider.updateAll(activity)
+        OngoingPrayerNotificationHelper.update(activity)
     }
 
     // Permission launchers

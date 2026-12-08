@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notif_bar_text_primary">#11221B</color>
+    <color name="notif_bar_text_secondary">#52645D</color>
+    <color name="notif_bar_accent">#0B6B4F</color>
+    <color name="notif_bar_highlight_text">#D84315</color>
+    <color name="notif_bar_highlight_bg">#1C0B6B4F</color>
+    <color name="notif_bar_divider">#220B6B4F</color>
+    <color name="notif_bar_kerahat">#C65D07</color>
+</resources>

@@ -14,6 +14,7 @@ object NotificationChannels {
     const val CHANNEL_WARNINGS = "prayer_warnings_v3"
     const val CHANNEL_ADHAN = "adhan_playback"
     const val CHANNEL_AUTO_SILENT = "auto_silent_status"
+    const val CHANNEL_ONGOING_TIMES = "ongoing_prayer_bar"
 
     /**
      * Always use resource NAME (never integer R.raw.* ID) so cached Android NotificationChannel
@@ -66,11 +67,24 @@ object NotificationChannels {
             "Otomatik Sessiz Mod Durumu",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Namaz vaktinde sessize alma ve süre sonunda sesliye dönüş bildirimi"
+            description = "Namaz vaktinde sessize alma durumu"
             setSound(null, null)
             enableVibration(false)
+            setShowBadge(false)
         }
 
-        nm.createNotificationChannels(listOf(warnings, adhan, silent))
+        val ongoingBar = NotificationChannel(
+            CHANNEL_ONGOING_TIMES,
+            "Bildirim Çubuğu Vakit Kartı",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "Bildirim ekranında canlı geri sayım, Hicri tarih ve günün namaz vakitleri"
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
+        nm.createNotificationChannels(listOf(warnings, adhan, silent, ongoingBar))
     }
 }

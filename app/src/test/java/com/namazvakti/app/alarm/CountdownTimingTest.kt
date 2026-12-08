@@ -1,5 +1,6 @@
 package com.namazvakti.app.alarm
 
+import android.media.AudioManager
 import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.model.PrayerType
 import org.junit.Assert.assertEquals
@@ -56,5 +57,45 @@ class CountdownTimingTest {
         assertNull(CountdownTiming.compute(nowWall, nowWall - 5_000L, nowElapsed))
         assertNull(CountdownTiming.compute(nowWall, nowWall, nowElapsed))
         assertNull(CountdownTiming.compute(nowWall, nowWall + 1_000L, nowElapsed))
+    }
+
+    @Test
+    fun autoSilentRestorePreservesExactPreviousVolumeLevels() {
+        // Low ring/notif and muted system (0) must stay EXACTLY 3, 1, 0 — never boosted to 70%
+        val planNormal = AutoSilentManager.buildRestorePlan(
+            prevRingerMode = AudioManager.RINGER_MODE_NORMAL,
+            prevRingVol = 3,
+            prevNotifVol = 1,
+            prevSysVol = 0,
+            restoreAlwaysLoud = true
+        )
+        assertEquals(AudioManager.RINGER_MODE_NORMAL, planNormal.targetRingerMode)
+        assertEquals(3, planNormal.ringVolume)
+        assertEquals(1, planNormal.notifVolume)
+        assertEquals(0, planNormal.sysVolume)
+
+        // Prior vibrate with restoreAlwaysLoud=true switches to NORMAL without overriding volume levels
+        val planFromVibrate = AutoSilentManager.buildRestorePlan(
+            prevRingerMode = AudioManager.RINGER_MODE_VIBRATE,
+            prevRingVol = -1,
+            prevNotifVol = -1,
+            prevSysVol = -1,
+            restoreAlwaysLoud = true
+        )
+        assertEquals(AudioManager.RINGER_MODE_NORMAL, planFromVibrate.targetRingerMode)
+        assertNull(planFromVibrate.ringVolume)
+        assertNull(planFromVibrate.notifVolume)
+        assertNull(planFromVibrate.sysVolume)
+
+        // Prior vibrate with restoreAlwaysLoud=false returns to VIBRATE untouched
+        val planKeepVibrate = AutoSilentManager.buildRestorePlan(
+            prevRingerMode = AudioManager.RINGER_MODE_VIBRATE,
+            prevRingVol = 0,
+            prevNotifVol = 0,
+            prevSysVol = 0,
+            restoreAlwaysLoud = false
+        )
+        assertEquals(AudioManager.RINGER_MODE_VIBRATE, planKeepVibrate.targetRingerMode)
+        assertNull(planKeepVibrate.ringVolume)
     }
 }

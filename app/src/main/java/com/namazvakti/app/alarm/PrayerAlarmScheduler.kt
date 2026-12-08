@@ -133,7 +133,8 @@ object PrayerAlarmScheduler {
                     (settings.adhanEnabled && prayer.hasAdhan && prayer in settings.adhanEnabledPrayers) ||
                         (settings.autoSilentEnabled && prayer in settings.autoSilentPrayers)
                     )
-                val needsArrival = needsFgs || anyWarnEnabled || deferSabahAdhan
+                val silentRefreshOnly = !needsFgs && !anyWarnEnabled && !deferSabahAdhan
+                val needsArrival = needsFgs || anyWarnEnabled || deferSabahAdhan || settings.persistentPrayerBarEnabled
 
                 if (needsArrival && prayerMillis > nowMillis + 2_000L) {
                     scheduleExact(
@@ -145,9 +146,10 @@ object PrayerAlarmScheduler {
                         prayerTimeText = timeStr,
                         triggerAtMillis = prayerMillis,
                         targetTimeMillis = prayerMillis,
-                        useAlarmClock = !deferSabahAdhan,
+                        useAlarmClock = !deferSabahAdhan && !silentRefreshOnly,
                         deferSabahAdhan = deferSabahAdhan,
-                        sabahAdhanTimeText = if (deferSabahAdhan) sabahAdhanStr else null
+                        sabahAdhanTimeText = if (deferSabahAdhan) sabahAdhanStr else null,
+                        silentRefreshOnly = silentRefreshOnly
                     )
                 }
             }
@@ -159,7 +161,8 @@ object PrayerAlarmScheduler {
                     (settings.adhanEnabled && PrayerType.IMSAK in settings.adhanEnabledPrayers) ||
                         (settings.autoSilentEnabled && PrayerType.IMSAK in settings.autoSilentPrayers) ||
                         settings.hasAnyPreWarningFor(PrayerType.IMSAK)
-                if (needsSabahAction && sabahMillis > nowMillis + 2_000L) {
+                val sabahSilentRefreshOnly = !needsSabahAction
+                if ((needsSabahAction || settings.persistentPrayerBarEnabled) && sabahMillis > nowMillis + 2_000L) {
                     scheduleExact(
                         context = appCtx,
                         am = am,
@@ -169,8 +172,9 @@ object PrayerAlarmScheduler {
                         prayerTimeText = sabahAdhanStr,
                         triggerAtMillis = sabahMillis,
                         targetTimeMillis = sabahMillis,
-                        useAlarmClock = true,
-                        eventLabel = "Sabah Ezanı"
+                        useAlarmClock = !sabahSilentRefreshOnly,
+                        eventLabel = "Sabah Ezanı",
+                        silentRefreshOnly = sabahSilentRefreshOnly
                     )
                 }
             }
@@ -388,7 +392,8 @@ object PrayerAlarmScheduler {
         useAlarmClock: Boolean,
         eventLabel: String? = null,
         deferSabahAdhan: Boolean = false,
-        sabahAdhanTimeText: String? = null
+        sabahAdhanTimeText: String? = null,
+        silentRefreshOnly: Boolean = false
     ) {
         val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
             this.action = action
@@ -403,6 +408,9 @@ object PrayerAlarmScheduler {
             }
             if (sabahAdhanTimeText != null) {
                 putExtra(PrayerAlarmReceiver.EXTRA_SABAH_ADHAN_TIME_TEXT, sabahAdhanTimeText)
+            }
+            if (silentRefreshOnly) {
+                putExtra(PrayerAlarmReceiver.EXTRA_SILENT_REFRESH_ONLY, true)
             }
         }
         val pi = PendingIntent.getBroadcast(

@@ -17,6 +17,16 @@ object ReleaseNotesData {
 
     val entries: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
+            version = "v1.1.5",
+            date = "08.12.2026",
+            title = "Bildirim Çubuğu Vakit Kartı, Ses Koruma ve Bildirim Temizliği",
+            changes = listOf(
+                "Bildirim ve kilit ekranında canlı geri sayım, Hicri tarih ve günün tüm namaz vakitlerini (İmsak, Sabah, Güneş, Öğle, İkindi, Akşam, Yatsı) aktif vakti vurgulayarak gösteren yeni Bildirim Çubuğu Vakit Kartı eklendi (Ayarlar'dan açılıp kapatılabilir).",
+                "Otomatik sessiz mod sona erdiğinde ses artık yüksek seviyeye çıkarılmaz; namaz öncesindeki tam zil, bildirim ve sistem ses seviyesi neyse onda bırakılır.",
+                "'Sesli Moda Geçildi' ek bildirimi ve vakit girişindeki çift 'sessize alındı' bildirimleri kaldırıldı; sessiz mod bitince bildirim çubuğu otomatik temizlenir."
+            )
+        ),
+        ReleaseNoteEntry(
             version = "v1.1.4",
             date = "06.12.2026",
             title = "Sürüm Notları ve Öneri / İstek Gönderme",

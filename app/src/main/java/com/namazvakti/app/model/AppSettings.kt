@@ -30,6 +30,7 @@ data class AppSettings(
     val sahurAlarmEnabled: Boolean = false,
     val sahurMinutesBefore: Int = 60,
     val kandilReminderEnabled: Boolean = true,
+    val persistentPrayerBarEnabled: Boolean = true,
     val sabahAdhanMode: SabahAdhanMode = SabahAdhanMode.DIYANET_BEFORE_SUNRISE,
     val sabahAdhanDelayMinutes: Int = DEFAULT_SABAH_ADHAN_DELAY_MINUTES,
     val alertEnabledPrayers: Set<PrayerType> = PrayerType.entries.toSet(),

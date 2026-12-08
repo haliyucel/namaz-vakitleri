@@ -20,12 +20,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 
 data class AutoSilentStatus(
     val isActive: Boolean = false,
     val prayerName: String = "",
     val restoreAtMillis: Long = 0L
+)
+
+internal data class VolumeRestorePlan(
+    val targetRingerMode: Int,
+    val ringVolume: Int?,
+    val notifVolume: Int?,
+    val sysVolume: Int?
 )
 
 /**
@@ -43,6 +49,7 @@ object AutoSilentManager {
     private const val KEY_PREV_RING_VOL = "prev_ring_vol"
     private const val KEY_PREV_NOTIF_VOL = "prev_notif_vol"
     private const val KEY_PREV_SYS_VOL = "prev_sys_vol"
+    private const val KEY_USED_FALLBACK_MUTE = "used_fallback_mute"
 
     private const val NOTIFICATION_ID_SILENT = 4201
     private const val NOTIFICATION_ID_RESTORED = 4202
@@ -104,23 +111,30 @@ object AutoSilentManager {
             am.ringerMode
         }
         val prevRingVol = if (alreadyActive) {
-            prefs.getInt(KEY_PREV_RING_VOL, defaultLoudVolume(am, AudioManager.STREAM_RING))
-        } else {
+            prefs.getInt(KEY_PREV_RING_VOL, -1)
+        } else if (prevRinger == AudioManager.RINGER_MODE_NORMAL) {
             am.getStreamVolume(AudioManager.STREAM_RING)
+        } else {
+            -1
         }
         val prevNotifVol = if (alreadyActive) {
-            prefs.getInt(KEY_PREV_NOTIF_VOL, defaultLoudVolume(am, AudioManager.STREAM_NOTIFICATION))
-        } else {
+            prefs.getInt(KEY_PREV_NOTIF_VOL, -1)
+        } else if (prevRinger == AudioManager.RINGER_MODE_NORMAL) {
             am.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
+        } else {
+            -1
         }
         val prevSysVol = if (alreadyActive) {
-            prefs.getInt(KEY_PREV_SYS_VOL, defaultLoudVolume(am, AudioManager.STREAM_SYSTEM))
-        } else {
+            prefs.getInt(KEY_PREV_SYS_VOL, -1)
+        } else if (prevRinger == AudioManager.RINGER_MODE_NORMAL) {
             am.getStreamVolume(AudioManager.STREAM_SYSTEM)
+        } else {
+            -1
         }
 
         // Put phone into pure Silent Mode (🔕) — NEVER enable Do Not Disturb (setInterruptionFilter)!
         var applied = false
+        var usedFallbackMute = if (alreadyActive) prefs.getBoolean(KEY_USED_FALLBACK_MUTE, false) else false
         if (hasFullSilentPerm) {
             runCatching {
                 am.ringerMode = AudioManager.RINGER_MODE_SILENT
@@ -130,6 +144,7 @@ object AutoSilentManager {
 
         if (!applied) {
             // Fallback: mute streams & switch to vibrate if full silent permission not granted
+            usedFallbackMute = true
             runCatching { am.setStreamVolume(AudioManager.STREAM_RING, 0, 0) }
             runCatching { am.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0) }
             runCatching { am.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0) }
@@ -146,6 +161,7 @@ object AutoSilentManager {
             .putInt(KEY_PREV_RING_VOL, prevRingVol)
             .putInt(KEY_PREV_NOTIF_VOL, prevNotifVol)
             .putInt(KEY_PREV_SYS_VOL, prevSysVol)
+            .putBoolean(KEY_USED_FALLBACK_MUTE, usedFallbackMute)
             .apply()
 
         _status.value = AutoSilentStatus(
@@ -154,7 +170,11 @@ object AutoSilentManager {
             restoreAtMillis = restoreAt
         )
 
+        // Clear any leftover legacy restored notification so only the single silent notification exists
+        NotificationManagerCompat.from(appCtx).cancel(NOTIFICATION_ID_RESTORED)
+
         PrayerAlarmScheduler.scheduleRestoreSound(appCtx, restoreAt)
+        OngoingPrayerNotificationHelper.update(appCtx)
         if (postStandaloneNotification) {
             showOngoingSilentNotification(appCtx, prayerName, restoreAt)
         }
@@ -179,33 +199,88 @@ object AutoSilentManager {
         prefs.edit()
             .putBoolean(KEY_ACTIVE, false)
             .putLong(KEY_RESTORE_AT, 0L)
+            .putBoolean(KEY_USED_FALLBACK_MUTE, false)
             .apply()
 
         _status.value = AutoSilentStatus(isActive = false)
         PrayerAlarmScheduler.cancelRestoreSound(appCtx)
-        NotificationManagerCompat.from(appCtx).cancel(NOTIFICATION_ID_SILENT)
+
+        val nm = NotificationManagerCompat.from(appCtx)
+        nm.cancel(NOTIFICATION_ID_SILENT)
+        nm.cancel(NOTIFICATION_ID_RESTORED)
 
         var restored = false
         if (am != null) {
-            val targetRinger = if (restoreAlwaysLoud) AudioManager.RINGER_MODE_NORMAL else prevRinger
-            runCatching { am.ringerMode = targetRinger }
+            val plan = buildRestorePlan(
+                prevRingerMode = prevRinger,
+                prevRingVol = prevRingVol,
+                prevNotifVol = prevNotifVol,
+                prevSysVol = prevSysVol,
+                restoreAlwaysLoud = restoreAlwaysLoud
+            )
+            runCatching { am.ringerMode = plan.targetRingerMode }
 
-            if (targetRinger == AudioManager.RINGER_MODE_NORMAL) {
-                val ringTarget = if (prevRingVol > 0) prevRingVol else defaultLoudVolume(am, AudioManager.STREAM_RING)
-                val notifTarget = if (prevNotifVol > 0) prevNotifVol else defaultLoudVolume(am, AudioManager.STREAM_NOTIFICATION)
-                val sysTarget = if (prevSysVol > 0) prevSysVol else defaultLoudVolume(am, AudioManager.STREAM_SYSTEM)
-
-                runCatching { am.setStreamVolume(AudioManager.STREAM_RING, ringTarget, 0) }
-                runCatching { am.setStreamVolume(AudioManager.STREAM_NOTIFICATION, notifTarget, 0) }
-                runCatching { am.setStreamVolume(AudioManager.STREAM_SYSTEM, sysTarget, 0) }
+            if (plan.targetRingerMode == AudioManager.RINGER_MODE_NORMAL) {
+                // Only apply the exact pre-prayer volume levels recorded before silencing;
+                // never boost 0 or unknown volumes up to 70%.
+                plan.ringVolume?.let { target ->
+                    val max = am.getStreamMaxVolume(AudioManager.STREAM_RING).coerceAtLeast(1)
+                    val clamped = target.coerceIn(0, max)
+                    if (am.getStreamVolume(AudioManager.STREAM_RING) != clamped) {
+                        runCatching { am.setStreamVolume(AudioManager.STREAM_RING, clamped, 0) }
+                    }
+                }
+                plan.notifVolume?.let { target ->
+                    val max = am.getStreamMaxVolume(AudioManager.STREAM_NOTIFICATION).coerceAtLeast(1)
+                    val clamped = target.coerceIn(0, max)
+                    if (am.getStreamVolume(AudioManager.STREAM_NOTIFICATION) != clamped) {
+                        runCatching { am.setStreamVolume(AudioManager.STREAM_NOTIFICATION, clamped, 0) }
+                    }
+                }
+                plan.sysVolume?.let { target ->
+                    val max = am.getStreamMaxVolume(AudioManager.STREAM_SYSTEM).coerceAtLeast(1)
+                    val clamped = target.coerceIn(0, max)
+                    if (am.getStreamVolume(AudioManager.STREAM_SYSTEM) != clamped) {
+                        runCatching { am.setStreamVolume(AudioManager.STREAM_SYSTEM, clamped, 0) }
+                    }
+                }
             }
-            restored = (am.ringerMode == targetRinger)
+            restored = (am.ringerMode == plan.targetRingerMode)
         }
 
-        if (!isManual) {
-            showRestoredNotification(appCtx)
-        }
+        // Do NOT post an extra "Sesli Moda Geçildi" notification to avoid notification clutter.
+        OngoingPrayerNotificationHelper.update(appCtx)
         return restored
+    }
+
+    /**
+     * Pure helper computing exact target ringer mode & stream volumes on restore.
+     * Preserves exact pre-prayer levels (including 0) and never inflates volume to a louder default.
+     */
+    internal fun buildRestorePlan(
+        prevRingerMode: Int,
+        prevRingVol: Int,
+        prevNotifVol: Int,
+        prevSysVol: Int,
+        restoreAlwaysLoud: Boolean
+    ): VolumeRestorePlan {
+        val targetRinger = if (restoreAlwaysLoud) AudioManager.RINGER_MODE_NORMAL else prevRingerMode
+        if (targetRinger != AudioManager.RINGER_MODE_NORMAL || prevRingerMode != AudioManager.RINGER_MODE_NORMAL) {
+            // When returning from a prior non-normal mode (e.g. vibrate/silent), let Android/OEM
+            // restore its own remembered stream volumes instead of overwriting them with a loud default.
+            return VolumeRestorePlan(
+                targetRingerMode = targetRinger,
+                ringVolume = null,
+                notifVolume = null,
+                sysVolume = null
+            )
+        }
+        return VolumeRestorePlan(
+            targetRingerMode = AudioManager.RINGER_MODE_NORMAL,
+            ringVolume = prevRingVol.takeIf { it >= 0 },
+            notifVolume = prevNotifVol.takeIf { it >= 0 },
+            sysVolume = prevSysVol.takeIf { it >= 0 }
+        )
     }
 
     /** Called on reboot: ensures the phone never stays stuck in silent mode. */
@@ -223,11 +298,6 @@ object AutoSilentManager {
             PrayerAlarmScheduler.scheduleRestoreSound(context, restoreAt)
             showOngoingSilentNotification(context, prayer, restoreAt)
         }
-    }
-
-    private fun defaultLoudVolume(am: AudioManager, stream: Int): Int {
-        val max = am.getStreamMaxVolume(stream).coerceAtLeast(1)
-        return (max * 0.7).roundToInt().coerceIn(1, max)
     }
 
     private fun showOngoingSilentNotification(context: Context, prayerName: String, restoreAtMillis: Long) {
@@ -253,14 +323,17 @@ object AutoSilentManager {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val timeoutMs = (restoreAtMillis - System.currentTimeMillis()).coerceAtLeast(1_000L)
         val notif = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_AUTO_SILENT)
             .setSmallIcon(R.drawable.ic_stat_mosque)
             .setContentTitle("Sessiz Mod Aktif ($prayerName)")
-            .setContentText("Telefon $restoreTimeText saatinde tekrar sesli moda geçecek.")
+            .setContentText("Telefon $restoreTimeText saatinde eski ses düzenine dönecek.")
             .setWhen(restoreAtMillis)
             .setShowWhen(true)
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
+            .setTimeoutAfter(timeoutMs)
+            .setSilent(true)
             .setOngoing(true)
             .setContentIntent(openIntent)
             .addAction(0, "Şimdi Sesliye Al", restoreIntent)
@@ -268,19 +341,6 @@ object AutoSilentManager {
 
         runCatching {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_SILENT, notif)
-        }
-    }
-
-    private fun showRestoredNotification(context: Context) {
-        if (!canPostNotifications(context)) return
-        val notif = NotificationCompat.Builder(context, NotificationChannels.CHANNEL_AUTO_SILENT)
-            .setSmallIcon(R.drawable.ic_stat_mosque)
-            .setContentTitle("Sesli Moda Geçildi")
-            .setContentText("Namaz süresi tamamlandı, telefon tekrar sesli hale getirildi.")
-            .setAutoCancel(true)
-            .build()
-        runCatching {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_RESTORED, notif)
         }
     }
 

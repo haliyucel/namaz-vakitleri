@@ -3,6 +3,7 @@ package com.namazvakti.app
 import android.app.Application
 import com.namazvakti.app.alarm.AutoSilentManager
 import com.namazvakti.app.alarm.NotificationChannels
+import com.namazvakti.app.alarm.OngoingPrayerNotificationHelper
 import com.namazvakti.app.alarm.PrayerAlarmScheduler
 import com.namazvakti.app.data.KazaRepository
 import com.namazvakti.app.data.LocationRepository
@@ -40,5 +41,6 @@ class NamazApp : Application() {
             prayerTimesRepository = prayerTimesRepository
         )
         PrayerWidgetProvider.updateAll(this)
+        OngoingPrayerNotificationHelper.update(this)
     }
 }

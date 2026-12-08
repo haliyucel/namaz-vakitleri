@@ -812,12 +812,21 @@ fun SettingsScreen(
             }
         }
 
-        // 5. Home Screen Widget Quick Add
+        // 5. Home Screen Widget & Notification Bar Card
         item {
             SettingsSectionCard(
                 icon = Icons.Rounded.Widgets,
-                title = "Ana Ekran Widget'ı"
+                title = "Bildirim Kartı ve Ana Ekran Widget'ı"
             ) {
+                SwitchRow(
+                    title = "Bildirim çubuğu vakit kartı",
+                    subtitle = "Bildirim ve kilit ekranında canlı geri sayım, Hicri tarih ve günün tüm namaz vakitlerini gösterir",
+                    checked = settings.persistentPrayerBarEnabled,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings { it.copy(persistentPrayerBarEnabled = enabled) }
+                    }
+                )
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 Text(
                     text = "Uygulamayı açmadan telefonun ana ekranında sıradaki vakti, canlı geri sayımı, 6 vakit özetini ve aktif kerahat uyarısını görün.",
                     style = MaterialTheme.typography.bodySmall,
