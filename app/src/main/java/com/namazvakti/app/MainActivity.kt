@@ -190,7 +190,6 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                 hasPromotedPerm = LiveUpdateNowBarHelper.canPostPromoted(activity)
                 AutoSilentManager.syncState(activity)
                 OngoingPrayerNotificationHelper.update(activity, activeColorPreviewMinutes)
-                LiveUpdateNowBarHelper.update(activity, activeColorPreviewMinutes)
                 FloatingCountdownOverlayService.sync(
                     activity,
                     enabled = app.settingsRepository.current().floatingBadgeEnabled,
@@ -269,7 +268,6 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
             PrayerWidgetProvider.updateAll(activity)
             PrayerTimelineWidgetProvider.updateAll(activity)
             OngoingPrayerNotificationHelper.update(activity, activeColorPreviewMinutes)
-            LiveUpdateNowBarHelper.update(activity, activeColorPreviewMinutes)
             FloatingCountdownOverlayService.sync(
                 activity,
                 enabled = currentSettings.floatingBadgeEnabled,
@@ -289,7 +287,6 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
         PrayerWidgetProvider.updateAll(activity)
         PrayerTimelineWidgetProvider.updateAll(activity)
         OngoingPrayerNotificationHelper.update(activity, activeColorPreviewMinutes)
-        LiveUpdateNowBarHelper.update(activity, activeColorPreviewMinutes)
         FloatingCountdownOverlayService.sync(
             activity,
             enabled = next.floatingBadgeEnabled,
@@ -560,7 +557,6 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                     onPreviewColorStage = { previewMin ->
                         activeColorPreviewMinutes = previewMin
                         OngoingPrayerNotificationHelper.update(activity, previewMin)
-                        LiveUpdateNowBarHelper.update(activity, previewMin)
                         if (settings.floatingBadgeEnabled && hasOverlayPerm) {
                             FloatingCountdownOverlayService.sync(activity, true, previewMin)
                         }

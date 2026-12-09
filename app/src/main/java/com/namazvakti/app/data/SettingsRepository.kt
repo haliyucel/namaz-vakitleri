@@ -6,6 +6,7 @@ import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.model.CalculationMethod
 import com.namazvakti.app.model.LocationInfo
 import com.namazvakti.app.model.NotificationBarTheme
+import com.namazvakti.app.model.PrayerBarStyle
 import com.namazvakti.app.model.PrayerType
 import com.namazvakti.app.model.SabahAdhanMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,10 +102,13 @@ class SettingsRepository(context: Context) {
             sahurMinutesBefore = prefs.getInt(KEY_SAHUR_MINUTES_BEFORE, 60).coerceIn(20, 120),
             kandilReminderEnabled = prefs.getBoolean(KEY_KANDIL_REMINDER_ENABLED, true),
             persistentPrayerBarEnabled = prefs.getBoolean(KEY_PERSISTENT_PRAYER_BAR, true),
+            prayerBarStyle = PrayerBarStyle.fromNameOrDefault(
+                prefs.getString(KEY_PRAYER_BAR_STYLE, PrayerBarStyle.PREMIUM_CARD.name)
+            ),
             notificationBarTheme = NotificationBarTheme.fromNameOrDefault(
                 prefs.getString(KEY_NOTIF_BAR_THEME, NotificationBarTheme.EMERALD.name)
             ),
-            liveUpdateChipEnabled = prefs.getBoolean(KEY_LIVE_UPDATE_CHIP, true),
+            liveUpdateChipEnabled = prefs.getBoolean(KEY_LIVE_UPDATE_CHIP, false),
             floatingBadgeEnabled = prefs.getBoolean(KEY_FLOATING_BADGE_ENABLED, false),
             floatingBadgeOnlyLast60Min = prefs.getBoolean(KEY_FLOATING_BADGE_ONLY_60, false),
             sabahAdhanMode = sabahMode,
@@ -145,6 +149,7 @@ class SettingsRepository(context: Context) {
             .putInt(KEY_SAHUR_MINUTES_BEFORE, s.sahurMinutesBefore.coerceIn(20, 120))
             .putBoolean(KEY_KANDIL_REMINDER_ENABLED, s.kandilReminderEnabled)
             .putBoolean(KEY_PERSISTENT_PRAYER_BAR, s.persistentPrayerBarEnabled)
+            .putString(KEY_PRAYER_BAR_STYLE, s.prayerBarStyle.name)
             .putString(KEY_NOTIF_BAR_THEME, s.notificationBarTheme.name)
             .putBoolean(KEY_LIVE_UPDATE_CHIP, s.liveUpdateChipEnabled)
             .putBoolean(KEY_FLOATING_BADGE_ENABLED, s.floatingBadgeEnabled)
@@ -207,6 +212,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_SAHUR_MINUTES_BEFORE = "sahur_minutes_before"
         private const val KEY_KANDIL_REMINDER_ENABLED = "kandil_reminder_enabled"
         private const val KEY_PERSISTENT_PRAYER_BAR = "persistent_prayer_bar"
+        private const val KEY_PRAYER_BAR_STYLE = "prayer_bar_style"
         private const val KEY_NOTIF_BAR_THEME = "notif_bar_theme"
         private const val KEY_LIVE_UPDATE_CHIP = "live_update_chip"
         private const val KEY_FLOATING_BADGE_ENABLED = "floating_badge_enabled"

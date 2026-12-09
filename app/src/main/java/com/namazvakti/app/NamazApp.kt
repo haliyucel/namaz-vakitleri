@@ -2,7 +2,6 @@ package com.namazvakti.app
 
 import android.app.Application
 import com.namazvakti.app.alarm.AutoSilentManager
-import com.namazvakti.app.alarm.LiveUpdateNowBarHelper
 import com.namazvakti.app.alarm.NotificationChannels
 import com.namazvakti.app.alarm.OngoingPrayerNotificationHelper
 import com.namazvakti.app.alarm.PrayerAlarmScheduler
@@ -45,6 +44,5 @@ class NamazApp : Application() {
         PrayerWidgetProvider.updateAll(this)
         PrayerTimelineWidgetProvider.updateAll(this)
         OngoingPrayerNotificationHelper.update(this)
-        LiveUpdateNowBarHelper.update(this)
     }
 }

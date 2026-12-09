@@ -86,6 +86,7 @@ import com.namazvakti.app.data.ReleaseNotesData
 import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.model.CalculationMethod
 import com.namazvakti.app.model.NotificationBarTheme
+import com.namazvakti.app.model.PrayerBarStyle
 import com.namazvakti.app.model.PrayerDay
 import com.namazvakti.app.model.PrayerType
 import com.namazvakti.app.model.SabahAdhanMode
@@ -829,49 +830,64 @@ fun SettingsScreen(
                 icon = Icons.Rounded.Widgets,
                 title = "Bildirim Kartı, Now Bar ve Widget'lar"
             ) {
-                // 5.1 Premium 7-Prayer Notification Bar Card + Theme Selector
+                // 5.1 Unified Single Persistent Prayer Bar (NEVER duplicates!)
                 SwitchRow(
-                    title = "Premium bildirim vakit kartı",
-                    subtitle = "Temizle korumalı canlı geri sayım, ilerleme çubuğu, renkli hilal rozeti ve 7 vakit özeti",
+                    title = "Bildirim çubuğu vakit kartı",
+                    subtitle = "Temizle korumalı tek bildirim ve üst çubukta tek hilal geri sayım simgesi",
                     checked = settings.persistentPrayerBarEnabled,
                     onCheckedChange = { enabled ->
                         onUpdateSettings { it.copy(persistentPrayerBarEnabled = enabled) }
                     }
                 )
                 if (settings.persistentPrayerBarEnabled) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Bildirim kartı teması:",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        NotificationBarTheme.entries.forEachIndexed { idx, theme ->
-                            SegmentedButton(
-                                selected = settings.notificationBarTheme == theme,
-                                onClick = {
-                                    onUpdateSettings { it.copy(notificationBarTheme = theme) }
-                                },
-                                shape = SegmentedButtonDefaults.itemShape(idx, NotificationBarTheme.entries.size),
-                                label = { Text(theme.label, maxLines = 1) }
-                            )
+                    if (LiveUpdateNowBarHelper.isSupportedOnDevice()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Bildirim stili (her zaman tek bildirim görünür):",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            PrayerBarStyle.entries.forEachIndexed { idx, style ->
+                                SegmentedButton(
+                                    selected = settings.prayerBarStyle == style,
+                                    onClick = {
+                                        onUpdateSettings {
+                                            it.copy(
+                                                prayerBarStyle = style,
+                                                liveUpdateChipEnabled = (style == PrayerBarStyle.NOW_BAR_LIVE)
+                                            )
+                                        }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(idx, PrayerBarStyle.entries.size),
+                                    label = { Text(style.label, maxLines = 1) }
+                                )
+                            }
                         }
                     }
-                }
 
-                // 5.2 Android 16-17 Live Updates / Samsung Now Bar
-                if (LiveUpdateNowBarHelper.isSupportedOnDevice()) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    SwitchRow(
-                        title = "Samsung Now Bar / Üst çubuk canlı hapı",
-                        subtitle = "Saatin yanında canlı geri sayım hapı, kilit ekranı Now Bar ve 4 renk segmentli hilal çubuğu",
-                        checked = settings.liveUpdateChipEnabled,
-                        onCheckedChange = { enabled ->
-                            onUpdateSettings { it.copy(liveUpdateChipEnabled = enabled) }
+                    if (settings.prayerBarStyle == PrayerBarStyle.PREMIUM_CARD || !LiveUpdateNowBarHelper.isSupportedOnDevice()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "7 Vakit Kartı teması:",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            NotificationBarTheme.entries.forEachIndexed { idx, theme ->
+                                SegmentedButton(
+                                    selected = settings.notificationBarTheme == theme,
+                                    onClick = {
+                                        onUpdateSettings { it.copy(notificationBarTheme = theme) }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(idx, NotificationBarTheme.entries.size),
+                                    label = { Text(theme.label, maxLines = 1) }
+                                )
+                            }
                         }
-                    )
-                    if (settings.liveUpdateChipEnabled && !hasPromotedNotifPermission) {
+                    } else if (!hasPromotedNotifPermission) {
                         Spacer(Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -879,7 +895,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Üst çubukta canlı hap olarak görünmesi için 'Canlı güncellemeler' iznini açın",
+                                text = "Samsung Now Bar / üst çubuk hapı için 'Canlı güncellemeler' iznini açın",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier

@@ -391,14 +391,10 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     if (settings.persistentPrayerBarEnabled) {
                         OngoingPrayerNotificationHelper.update(context)
                     }
-                    if (settings.liveUpdateChipEnabled) {
-                        LiveUpdateNowBarHelper.update(context)
-                    }
                 }
 
                 ACTION_STATUS_BAR_TICK -> {
                     OngoingPrayerNotificationHelper.update(context)
-                    LiveUpdateNowBarHelper.update(context)
                     PrayerTimelineWidgetProvider.updateAll(context)
                 }
             }
@@ -422,7 +418,6 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 PrayerWidgetProvider.updateAll(context)
                 PrayerTimelineWidgetProvider.updateAll(context)
                 OngoingPrayerNotificationHelper.update(context)
-                LiveUpdateNowBarHelper.update(context)
             }
         } finally {
             runCatching {

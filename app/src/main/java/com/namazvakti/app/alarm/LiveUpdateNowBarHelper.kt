@@ -14,13 +14,13 @@ import com.namazvakti.app.MainActivity
 import com.namazvakti.app.NamazApp
 import com.namazvakti.app.R
 import com.namazvakti.app.domain.KerahatCalculator
+import com.namazvakti.app.model.PrayerBarStyle
 import com.namazvakti.app.model.PrayerType
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import kotlin.math.ceil
 
 /**
  * Android 16+ (API 36+) Live Updates & Samsung One UI 8/9 Now Bar integration:
@@ -66,7 +66,9 @@ object LiveUpdateNowBarHelper {
         if (Build.VERSION.SDK_INT < 36) return
         val app = appCtx as? NamazApp ?: return
         val settings = app.settingsRepository.current()
-        if (!settings.liveUpdateChipEnabled && previewMinutesOverride == null) {
+        val isNowBarSelected = (settings.persistentPrayerBarEnabled || previewMinutesOverride != null) &&
+            settings.prayerBarStyle == PrayerBarStyle.NOW_BAR_LIVE
+        if (!isNowBarSelected) {
             cancel(appCtx)
             return
         }
@@ -115,10 +117,19 @@ object LiveUpdateNowBarHelper {
         }
 
         val activeKerahat = if (previewMinutesOverride == null) KerahatCalculator.findActiveWindow(today, nowZdt) else null
-        val realRemMin = ceil(Duration.between(nowZdt, activeKerahat?.endZdt ?: nextZdt).toMillis().coerceAtLeast(1_000L) / 60_000.0)
-            .toInt()
-            .coerceAtLeast(1)
-        val remMin = previewMinutesOverride ?: realRemMin
+        val targetZdt = activeKerahat?.endZdt ?: nextZdt
+        val (realRemMin, nextTickMillis) = StatusBarCountdownIcon.computeMinuteAndNextTick(
+            nowMillis = System.currentTimeMillis(),
+            targetMillis = targetZdt.toInstant().toEpochMilli()
+        )
+        if (previewMinutesOverride == null) {
+            if (nextTickMillis != null) {
+                PrayerAlarmScheduler.scheduleStatusBarTick(appCtx, nextTickMillis)
+            } else {
+                PrayerAlarmScheduler.cancelStatusBarTick(appCtx)
+            }
+        }
+        val remMin = previewMinutesOverride ?: realRemMin.coerceAtLeast(1)
         val stageColor = if (activeKerahat != null) {
             StatusBarCountdownIcon.COLOR_ORANGE
         } else {

@@ -17,6 +17,7 @@ import com.namazvakti.app.NamazApp
 import com.namazvakti.app.R
 import com.namazvakti.app.domain.KerahatCalculator
 import com.namazvakti.app.model.NotificationBarTheme
+import com.namazvakti.app.model.PrayerBarStyle
 import com.namazvakti.app.model.PrayerType
 import java.time.Duration
 import java.time.Instant
@@ -54,8 +55,17 @@ object OngoingPrayerNotificationHelper {
         val settings = app.settingsRepository.current()
         if (!settings.persistentPrayerBarEnabled && previewMinutesOverride == null) {
             cancel(appCtx)
+            LiveUpdateNowBarHelper.cancel(appCtx)
             return
         }
+        // Strictly single notification: if user selected Samsung Now Bar mode, cancel 7-prayer card & delegate
+        if (settings.prayerBarStyle == PrayerBarStyle.NOW_BAR_LIVE && LiveUpdateNowBarHelper.isSupportedOnDevice()) {
+            runCatching { NotificationManagerCompat.from(appCtx).cancel(NOTIFICATION_ID) }
+            LiveUpdateNowBarHelper.update(appCtx, previewMinutesOverride)
+            return
+        }
+        // Otherwise cancel Now Bar notification so NEVER 2 notifications or 2 status icons appear!
+        LiveUpdateNowBarHelper.cancel(appCtx)
         if (!CountdownNotificationHelper.canPostNotifications(appCtx)) return
 
         NotificationChannels.createAll(appCtx)
@@ -161,12 +171,11 @@ object OngoingPrayerNotificationHelper {
         val countdownPrefix = if (activeKerahat != null) "Kerahat" else dativeLabel(nextSlot)
         val nextShortLabel = shortLabel(nextSlot)
         val nextTimeStr = nextZdt.toLocalTime().format(TIME_FMT)
+        val cityShort = settings.location.province.ifBlank { settings.location.displayTitle }
         val subTextHeader = if (previewMinutesOverride != null) {
-            "Renk Önizleme • ${StatusBarCountdownIcon.stageLabelTr(displayMinCeil)}"
-        } else if (inLast60Min && activeKerahat == null) {
-            "${settings.location.displayTitle} • $nextShortLabel: $nextTimeStr (${displayMinCeil} dk)"
+            "Test • ${displayMinCeil} dk"
         } else {
-            "${settings.location.displayTitle} • $nextShortLabel: $nextTimeStr"
+            "$cityShort • $nextShortLabel $nextTimeStr"
         }
 
         val footerText = when {
@@ -208,18 +217,10 @@ object OngoingPrayerNotificationHelper {
             isDarkRichCard -> Color.parseColor("#F6DF9E")
             else -> ContextCompat.getColor(appCtx, R.color.notif_bar_accent)
         }
-        val progressTrackColor = if (isDarkRichCard) Color.argb(55, 255, 255, 255) else Color.argb(38, 11, 107, 79)
-        val progressFillColor = if (isDarkRichCard && (inLast60Min || activeKerahat != null)) {
-            brightUrgencyOnDark(displayMinCeil, activeKerahat != null)
-        } else if (isDarkRichCard) {
-            Color.parseColor("#F6DF9E")
-        } else {
-            stageColor
-        }
-        val progressBitmap = StatusBarCountdownIcon.createUrgencyProgressBitmap(
-            progressFraction = progressFraction,
-            stageColor = progressFillColor,
-            trackColor = progressTrackColor
+        val progressBitmap = StatusBarCountdownIcon.createSegmentedProgressBitmap(
+            remainingMinutes = displayMinCeil,
+            fallbackFraction = progressFraction,
+            stageColor = stageColor
         )
 
         fun populate(rv: RemoteViews, isExpanded: Boolean) {
@@ -238,9 +239,9 @@ object OngoingPrayerNotificationHelper {
 
             if (isExpanded) {
                 val subLine = if (inLast60Min) {
-                    "${StatusBarCountdownIcon.stageLabelTr(displayMinCeil)} • $nextShortLabel $nextTimeStr"
+                    "Son $displayMinCeil dk • $nextShortLabel $nextTimeStr"
                 } else {
-                    "${settings.location.displayTitle} • Sıradaki: $nextShortLabel $nextTimeStr"
+                    "$cityShort • $nextShortLabel $nextTimeStr"
                 }
                 rv.setTextViewText(R.id.nb_stage_sub, subLine)
                 rv.setTextColor(R.id.nb_stage_sub, if (inLast60Min) countdownTextColor else secondaryColor)

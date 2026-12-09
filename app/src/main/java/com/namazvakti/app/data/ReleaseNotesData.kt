@@ -17,6 +17,16 @@ object ReleaseNotesData {
 
     val entries: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
+            version = "v1.2.1",
+            date = "10.12.2026",
+            title = "Tek Bildirim Düzeltmesi ve 4 Renk Segmentli Vakit Kartı",
+            changes = listOf(
+                "Bildirim perdesinde ve üst durum çubuğunda 2 ayrı bildirim/simge çıkması giderildi; artık her zaman tek bildirim ve tek hilal simgesi görünür.",
+                "4 renk segmentli (Yeşil → Altın → Turuncu → Kırmızı) ve üzerinde kayan hilalli ilerleme çubuğu doğrudan 7 Vakit Kartı'nın içine taşındı.",
+                "Ayarlar'da '7 Vakit Kartı' veya 'Samsung Now Bar' stilinden tekini seçebilirsiniz; üst satırdaki metin kesilmeleri düzeltildi."
+            )
+        ),
+        ReleaseNoteEntry(
             version = "v1.2.0",
             date = "10.12.2026",
             title = "Samsung Now Bar, Premium Renkli Bildirim Kartı, Yüzen Hilal Rozeti ve Zaman Çizelgesi Widget'ı",

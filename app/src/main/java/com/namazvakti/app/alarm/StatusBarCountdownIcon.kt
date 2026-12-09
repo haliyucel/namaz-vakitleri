@@ -191,6 +191,80 @@ object StatusBarCountdownIcon {
         return bmp
     }
 
+    /**
+     * Renders a sleek 4-segment urgency progress bar (Green 30 | Gold 15 | Orange 10 | Red 5)
+     * with a glowing circular crescent tracker gliding right to the active position.
+     */
+    fun createSegmentedProgressBitmap(
+        remainingMinutes: Int,
+        fallbackFraction: Float,
+        stageColor: Int
+    ): Bitmap {
+        val w = 420
+        val h = 30
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+
+        val padX = 15f
+        val barW = w - padX * 2f
+        val barH = 9f
+        val barTop = (h - barH) / 2f
+        val barBottom = barTop + barH
+        val gap = 6f
+        val segRadius = barH / 2f
+
+        // 4 segments proportional to 30 / 15 / 10 / 5 (total 60)
+        val segments = listOf(
+            0.50f to COLOR_GREEN,
+            0.25f to COLOR_GOLD,
+            0.1667f to COLOR_ORANGE,
+            0.0833f to COLOR_RED
+        )
+        val usableW = barW - gap * (segments.size - 1)
+        var cursorX = padX
+        val segPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        for ((weight, segColor) in segments) {
+            val segW = usableW * weight
+            segPaint.color = segColor
+            canvas.drawRoundRect(RectF(cursorX, barTop, cursorX + segW, barBottom), segRadius, segRadius, segPaint)
+            cursorX += segW + gap
+        }
+
+        // Gliding circular crescent tracker positioned by remaining minutes (60 -> 0)
+        val progress = if (remainingMinutes <= MAX_COUNTDOWN_MINUTES) {
+            ((MAX_COUNTDOWN_MINUTES - remainingMinutes).toFloat() / MAX_COUNTDOWN_MINUTES.toFloat()).coerceIn(0f, 1f)
+        } else {
+            (fallbackFraction * 0.45f).coerceIn(0.02f, 0.45f)
+        }
+        val cx = padX + barW * progress
+        val cy = h / 2f
+        val dotR = 12.5f
+
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = stageColor
+            style = Paint.Style.FILL
+        }
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f
+        }
+        canvas.drawCircle(cx, cy, dotR, dotPaint)
+        canvas.drawCircle(cx, cy, dotR - 1f, ringPaint)
+
+        val moonSize = 15f
+        canvas.save()
+        canvas.translate(cx - moonSize / 2f, cy - moonSize / 2f)
+        val moonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        canvas.drawPath(buildCrescentPath(moonSize), moonPaint)
+        canvas.restore()
+
+        return bmp
+    }
+
     /** Renders a crisp horizontal urgency progress bar bitmap for RemoteViews & widgets. */
     fun createUrgencyProgressBitmap(
         progressFraction: Float,

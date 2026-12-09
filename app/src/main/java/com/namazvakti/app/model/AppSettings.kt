@@ -26,6 +26,16 @@ enum class NotificationBarTheme(val label: String) {
     }
 }
 
+enum class PrayerBarStyle(val label: String) {
+    PREMIUM_CARD("7 Vakit Kartı"),
+    NOW_BAR_LIVE("Samsung Now Bar");
+
+    companion object {
+        fun fromNameOrDefault(name: String?): PrayerBarStyle =
+            entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: PREMIUM_CARD
+    }
+}
+
 data class AppSettings(
     val location: LocationInfo = LocationInfo.DEFAULT_ISTANBUL,
     val calculationMethod: CalculationMethod = CalculationMethod.DIYANET,
@@ -42,8 +52,9 @@ data class AppSettings(
     val sahurMinutesBefore: Int = 60,
     val kandilReminderEnabled: Boolean = true,
     val persistentPrayerBarEnabled: Boolean = true,
+    val prayerBarStyle: PrayerBarStyle = PrayerBarStyle.PREMIUM_CARD,
     val notificationBarTheme: NotificationBarTheme = NotificationBarTheme.EMERALD,
-    val liveUpdateChipEnabled: Boolean = true,
+    val liveUpdateChipEnabled: Boolean = false,
     val floatingBadgeEnabled: Boolean = false,
     val floatingBadgeOnlyLast60Min: Boolean = false,
     val sabahAdhanMode: SabahAdhanMode = SabahAdhanMode.DIYANET_BEFORE_SUNRISE,
