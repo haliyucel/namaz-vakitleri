@@ -80,13 +80,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.namazvakti.app.BuildConfig
+import com.namazvakti.app.alarm.LiveUpdateNowBarHelper
+import com.namazvakti.app.alarm.StatusBarCountdownIcon
 import com.namazvakti.app.data.ReleaseNotesData
 import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.model.CalculationMethod
+import com.namazvakti.app.model.NotificationBarTheme
 import com.namazvakti.app.model.PrayerDay
 import com.namazvakti.app.model.PrayerType
 import com.namazvakti.app.model.SabahAdhanMode
 import com.namazvakti.app.ui.theme.AmberWarn
+import androidx.compose.ui.graphics.Color
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
@@ -102,16 +106,23 @@ fun SettingsScreen(
     todayPrayers: PrayerDay,
     hasDndPermission: Boolean,
     hasFullScreenPermission: Boolean,
+    hasOverlayPermission: Boolean,
+    hasPromotedNotifPermission: Boolean,
+    activeColorPreviewMinutes: Int?,
     currentlyPlayingAdhan: PrayerType?,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onPreviewAdhan: (PrayerType) -> Unit,
     onStopAdhan: () -> Unit,
     onOpenDndSettings: () -> Unit,
     onOpenFullScreenSettings: () -> Unit,
+    onOpenOverlaySettings: () -> Unit,
+    onOpenPromotedNotifSettings: () -> Unit,
+    onPreviewColorStage: (Int?) -> Unit,
     onTestWarningNotification: () -> Unit,
     onTestKerahatNotification: () -> Unit,
     onTestAutoSilent15Sec: () -> Unit,
-    onAddHomeWidget: () -> Unit
+    onAddHomeWidget: () -> Unit,
+    onAddTimelineWidget: () -> Unit
 ) {
     val context = LocalContext.current
     var editingSilentTarget by remember { mutableStateOf<SilentEditTarget?>(null) }
@@ -812,35 +823,206 @@ fun SettingsScreen(
             }
         }
 
-        // 5. Home Screen Widget & Notification Bar Card
+        // 5. Premium Notification Card, Samsung Now Bar, Floating Colored Pill & Widgets
         item {
             SettingsSectionCard(
                 icon = Icons.Rounded.Widgets,
-                title = "Bildirim Kartı ve Ana Ekran Widget'ı"
+                title = "Bildirim Kartı, Now Bar ve Widget'lar"
             ) {
+                // 5.1 Premium 7-Prayer Notification Bar Card + Theme Selector
                 SwitchRow(
-                    title = "Bildirim çubuğu vakit kartı",
-                    subtitle = "Bildirim ve kilit ekranında canlı geri sayım, Hicri tarih ve günün tüm namaz vakitlerini gösterir",
+                    title = "Premium bildirim vakit kartı",
+                    subtitle = "Temizle korumalı canlı geri sayım, ilerleme çubuğu, renkli hilal rozeti ve 7 vakit özeti",
                     checked = settings.persistentPrayerBarEnabled,
                     onCheckedChange = { enabled ->
                         onUpdateSettings { it.copy(persistentPrayerBarEnabled = enabled) }
                     }
                 )
+                if (settings.persistentPrayerBarEnabled) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Bildirim kartı teması:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        NotificationBarTheme.entries.forEachIndexed { idx, theme ->
+                            SegmentedButton(
+                                selected = settings.notificationBarTheme == theme,
+                                onClick = {
+                                    onUpdateSettings { it.copy(notificationBarTheme = theme) }
+                                },
+                                shape = SegmentedButtonDefaults.itemShape(idx, NotificationBarTheme.entries.size),
+                                label = { Text(theme.label, maxLines = 1) }
+                            )
+                        }
+                    }
+                }
+
+                // 5.2 Android 16-17 Live Updates / Samsung Now Bar
+                if (LiveUpdateNowBarHelper.isSupportedOnDevice()) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    SwitchRow(
+                        title = "Samsung Now Bar / Üst çubuk canlı hapı",
+                        subtitle = "Saatin yanında canlı geri sayım hapı, kilit ekranı Now Bar ve 4 renk segmentli hilal çubuğu",
+                        checked = settings.liveUpdateChipEnabled,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings { it.copy(liveUpdateChipEnabled = enabled) }
+                        }
+                    )
+                    if (settings.liveUpdateChipEnabled && !hasPromotedNotifPermission) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Üst çubukta canlı hap olarak görünmesi için 'Canlı güncellemeler' iznini açın",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
+                            )
+                            FilledTonalButton(onClick = onOpenPromotedNotifSettings) {
+                                Text("İzin Aç")
+                            }
+                        }
+                    }
+                }
+
+                // 5.3 Floating Real-Color Crescent Countdown Pill
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                SwitchRow(
+                    title = "Ekran üstü gerçek renkli yüzen hilal rozeti",
+                    subtitle = "Üst köşede sürüklenebilir, Yeşil → Altın → Turuncu → Kırmızı renk değiştiren mini kapsül",
+                    checked = settings.floatingBadgeEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled && !hasOverlayPermission) {
+                            onUpdateSettings { it.copy(floatingBadgeEnabled = true) }
+                            onOpenOverlaySettings()
+                        } else {
+                            onUpdateSettings { it.copy(floatingBadgeEnabled = enabled) }
+                        }
+                    }
+                )
+                if (settings.floatingBadgeEnabled && !hasOverlayPermission) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = AmberWarn,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Yüzen renkli hilal rozeti için 'Diğer uygulamaların üzerinde göster' izni verin",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        FilledTonalButton(onClick = onOpenOverlaySettings) {
+                            Text("İzin Ver")
+                        }
+                    }
+                }
+                if (settings.floatingBadgeEnabled) {
+                    SwitchRow(
+                        title = "Yüzen rozeti yalnızca son 60 dk göster",
+                        subtitle = "Kapalıyken her zaman görünür; açıkken namaza 60 dk kala otomatik belirir",
+                        checked = settings.floatingBadgeOnlyLast60Min,
+                        onCheckedChange = { only60 ->
+                            onUpdateSettings { it.copy(floatingBadgeOnlyLast60Min = only60) }
+                        }
+                    )
+                }
+
+                // 5.4 Instant 4-Color Urgency Preview Test
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 Text(
-                    text = "Uygulamayı açmadan telefonun ana ekranında sıradaki vakti, canlı geri sayımı, 6 vakit özetini ve aktif kerahat uyarısını görün.",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "Anında 4 Renk Geçişi Testi (Bildirim, Now Bar ve Yüzen Rozet)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Namaz vaktini beklemeden 60→30→15→5 dk renklerini canlı test edin:",
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(10.dp))
-                FilledTonalButton(
-                    onClick = onAddHomeWidget,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(Icons.Rounded.Widgets, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Ana Ekrana Widget Ekle")
+                    val stages = listOf(
+                        45 to ("45 dk Yeşil" to Color(StatusBarCountdownIcon.COLOR_GREEN)),
+                        22 to ("22 dk Altın" to Color(StatusBarCountdownIcon.COLOR_GOLD)),
+                        10 to ("10 dk Turuncu" to Color(StatusBarCountdownIcon.COLOR_ORANGE)),
+                        3 to ("3 dk Kırmızı" to Color(StatusBarCountdownIcon.COLOR_RED))
+                    )
+                    stages.forEach { (mins, pair) ->
+                        val (label, dotColor) = pair
+                        FilterChip(
+                            selected = activeColorPreviewMinutes == mins,
+                            onClick = { onPreviewColorStage(mins) },
+                            leadingIcon = {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = dotColor,
+                                    modifier = Modifier.size(10.dp)
+                                ) {}
+                            },
+                            label = { Text(label, style = MaterialTheme.typography.labelMedium) }
+                        )
+                    }
+                    if (activeColorPreviewMinutes != null) {
+                        FilterChip(
+                            selected = false,
+                            onClick = { onPreviewColorStage(null) },
+                            label = { Text("Canlıya Dön", style = MaterialTheme.typography.labelMedium) }
+                        )
+                    }
+                }
+
+                // 5.5 Home Screen & Lock Screen Widgets
+                HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                Text(
+                    text = "Ana Ekran ve Kilit Ekranı Widget'ları",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilledTonalButton(
+                        onClick = onAddHomeWidget,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                    ) {
+                        Text("6 Vakit Widget", maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                    }
+                    FilledTonalButton(
+                        onClick = onAddTimelineWidget,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                    ) {
+                        Text("Zaman Çizelgesi", maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }

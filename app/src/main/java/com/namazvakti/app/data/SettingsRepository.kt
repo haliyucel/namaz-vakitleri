@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.model.CalculationMethod
 import com.namazvakti.app.model.LocationInfo
+import com.namazvakti.app.model.NotificationBarTheme
 import com.namazvakti.app.model.PrayerType
 import com.namazvakti.app.model.SabahAdhanMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,6 +101,12 @@ class SettingsRepository(context: Context) {
             sahurMinutesBefore = prefs.getInt(KEY_SAHUR_MINUTES_BEFORE, 60).coerceIn(20, 120),
             kandilReminderEnabled = prefs.getBoolean(KEY_KANDIL_REMINDER_ENABLED, true),
             persistentPrayerBarEnabled = prefs.getBoolean(KEY_PERSISTENT_PRAYER_BAR, true),
+            notificationBarTheme = NotificationBarTheme.fromNameOrDefault(
+                prefs.getString(KEY_NOTIF_BAR_THEME, NotificationBarTheme.EMERALD.name)
+            ),
+            liveUpdateChipEnabled = prefs.getBoolean(KEY_LIVE_UPDATE_CHIP, true),
+            floatingBadgeEnabled = prefs.getBoolean(KEY_FLOATING_BADGE_ENABLED, false),
+            floatingBadgeOnlyLast60Min = prefs.getBoolean(KEY_FLOATING_BADGE_ONLY_60, false),
             sabahAdhanMode = sabahMode,
             sabahAdhanDelayMinutes = sabahDelay,
             alertEnabledPrayers = warn15Prayers + warn5Prayers,
@@ -138,6 +145,10 @@ class SettingsRepository(context: Context) {
             .putInt(KEY_SAHUR_MINUTES_BEFORE, s.sahurMinutesBefore.coerceIn(20, 120))
             .putBoolean(KEY_KANDIL_REMINDER_ENABLED, s.kandilReminderEnabled)
             .putBoolean(KEY_PERSISTENT_PRAYER_BAR, s.persistentPrayerBarEnabled)
+            .putString(KEY_NOTIF_BAR_THEME, s.notificationBarTheme.name)
+            .putBoolean(KEY_LIVE_UPDATE_CHIP, s.liveUpdateChipEnabled)
+            .putBoolean(KEY_FLOATING_BADGE_ENABLED, s.floatingBadgeEnabled)
+            .putBoolean(KEY_FLOATING_BADGE_ONLY_60, s.floatingBadgeOnlyLast60Min)
             .putString(KEY_SABAH_ADHAN_MODE, s.sabahAdhanMode.name)
             .putInt(
                 KEY_SABAH_ADHAN_DELAY,
@@ -196,6 +207,10 @@ class SettingsRepository(context: Context) {
         private const val KEY_SAHUR_MINUTES_BEFORE = "sahur_minutes_before"
         private const val KEY_KANDIL_REMINDER_ENABLED = "kandil_reminder_enabled"
         private const val KEY_PERSISTENT_PRAYER_BAR = "persistent_prayer_bar"
+        private const val KEY_NOTIF_BAR_THEME = "notif_bar_theme"
+        private const val KEY_LIVE_UPDATE_CHIP = "live_update_chip"
+        private const val KEY_FLOATING_BADGE_ENABLED = "floating_badge_enabled"
+        private const val KEY_FLOATING_BADGE_ONLY_60 = "floating_badge_only_60"
         private const val KEY_SABAH_ADHAN_MODE = "sabah_adhan_mode"
         private const val KEY_SABAH_ADHAN_DELAY = "sabah_adhan_delay_min"
         private const val KEY_ALERT_PRAYERS = "alert_prayers"

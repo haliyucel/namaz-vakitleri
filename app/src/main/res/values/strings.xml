@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Namaz Vakitleri</string>
     <string name="widget_description">Sıradaki namaz vakti, canlı geri sayım ve kerahat uyarısı</string>
+    <string name="timeline_widget_description">Renk değiştiren hilal rozeti ve ince zaman çizelgesi geri sayımı</string>
 </resources>

@@ -15,6 +15,7 @@ object NotificationChannels {
     const val CHANNEL_ADHAN = "adhan_playback"
     const val CHANNEL_AUTO_SILENT = "auto_silent_status"
     const val CHANNEL_ONGOING_TIMES = "ongoing_prayer_bar"
+    const val CHANNEL_LIVE_UPDATES = "live_prayer_updates"
 
     /**
      * Always use resource NAME (never integer R.raw.* ID) so cached Android NotificationChannel
@@ -85,6 +86,18 @@ object NotificationChannels {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
-        nm.createNotificationChannels(listOf(warnings, adhan, silent, ongoingBar))
+        val liveUpdates = NotificationChannel(
+            CHANNEL_LIVE_UPDATES,
+            "Canlı Vakit Sayacı (Now Bar / Üst Hap)",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Android 16+ ve Samsung Now Bar için canlı geri sayım ve renkli ilerleme çubuğu"
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
+        nm.createNotificationChannels(listOf(warnings, adhan, silent, ongoingBar, liveUpdates))
     }
 }

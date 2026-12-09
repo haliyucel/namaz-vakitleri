@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/nb_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingVertical="1dp">
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="5dp">
 
-    <!-- Top Row: Hijri Date / Active Status + Next Prayer Live Countdown -->
+    <!-- Top Row: Colored Crescent Badge + Hijri Date + Live Countdown -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -14,12 +16,11 @@
 
         <ImageView
             android:id="@+id/nb_crescent_badge"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_marginEnd="5dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginEnd="6dp"
             android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:visibility="gone" />
+            android:scaleType="fitCenter" />
 
         <TextView
             android:id="@+id/nb_left_info"
@@ -31,19 +32,19 @@
             android:maxLines="1"
             android:text="29 Cemaziyelahir"
             android:textColor="@color/notif_bar_text_secondary"
-            android:textSize="11.5sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/nb_countdown_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="5dp"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="Öğle'ye"
             android:textColor="@color/notif_bar_text_primary"
-            android:textSize="11.5sp"
+            android:textSize="11sp"
             android:textStyle="bold" />
 
         <Chronometer
@@ -58,14 +59,16 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Dynamic Color-Shifting Timeline Strip -->
     <ImageView
+        android:id="@+id/nb_progress_bar"
         android:layout_width="match_parent"
-        android:layout_height="1dp"
+        android:layout_height="4dp"
         android:layout_marginVertical="3dp"
-        android:background="@color/notif_bar_divider"
-        android:contentDescription="@null" />
+        android:contentDescription="@null"
+        android:scaleType="fitXY" />
 
-    <!-- Bottom Row: Crisp All-Prayer Strip (zero label truncation) -->
+    <!-- Bottom Row: Crisp 6/7-Prayer Strip -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -90,7 +93,7 @@
                 android:maxLines="1"
                 android:text="İmsak"
                 android:textColor="@color/notif_bar_text_secondary"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -103,7 +106,7 @@
                 android:maxLines="1"
                 android:text="--:--"
                 android:textColor="@color/notif_bar_text_primary"
-                android:textSize="10.5sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -125,7 +128,7 @@
                 android:maxLines="1"
                 android:text="Sabah"
                 android:textColor="@color/notif_bar_text_secondary"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -138,7 +141,7 @@
                 android:maxLines="1"
                 android:text="--:--"
                 android:textColor="@color/notif_bar_text_primary"
-                android:textSize="10.5sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -160,7 +163,7 @@
                 android:maxLines="1"
                 android:text="Güneş"
                 android:textColor="@color/notif_bar_text_secondary"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -173,7 +176,7 @@
                 android:maxLines="1"
                 android:text="--:--"
                 android:textColor="@color/notif_bar_text_primary"
-                android:textSize="10.5sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -195,7 +198,7 @@
                 android:maxLines="1"
                 android:text="Öğle"
                 android:textColor="@color/notif_bar_text_secondary"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -208,7 +211,7 @@
                 android:maxLines="1"
                 android:text="--:--"
                 android:textColor="@color/notif_bar_text_primary"
-                android:textSize="10.5sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -230,7 +233,7 @@
                 android:maxLines="1"
                 android:text="İkindi"
                 android:textColor="@color/notif_bar_text_secondary"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -243,7 +246,7 @@
                 android:maxLines="1"
                 android:text="--:--"
                 android:textColor="@color/notif_bar_text_primary"
-                android:textSize="10.5sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -265,7 +268,7 @@
                 android:maxLines="1"
                 android:text="Akşam"
                 android:textColor="@color/notif_bar_text_secondary"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -278,7 +281,7 @@
                 android:maxLines="1"
                 android:text="--:--"
                 android:textColor="@color/notif_bar_text_primary"
-                android:textSize="10.5sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -300,7 +303,7 @@
                 android:maxLines="1"
                 android:text="Yatsı"
                 android:textColor="@color/notif_bar_text_secondary"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -313,7 +316,7 @@
                 android:maxLines="1"
                 android:text="--:--"
                 android:textColor="@color/notif_bar_text_primary"
-                android:textSize="10.5sp"
+                android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

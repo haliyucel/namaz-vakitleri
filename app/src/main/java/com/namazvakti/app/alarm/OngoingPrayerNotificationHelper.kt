@@ -4,6 +4,7 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
@@ -15,6 +16,7 @@ import com.namazvakti.app.MainActivity
 import com.namazvakti.app.NamazApp
 import com.namazvakti.app.R
 import com.namazvakti.app.domain.KerahatCalculator
+import com.namazvakti.app.model.NotificationBarTheme
 import com.namazvakti.app.model.PrayerType
 import java.time.Duration
 import java.time.Instant
@@ -24,10 +26,12 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Persistent, zero-battery-drain live Prayer Times notification bar (Android 8–17 / OneUI)
- * showing Hijri date, live ticking Chronometer countdown to the next prayer (or Kerahat exit),
- * and the full day's prayer times (including Sabah Ezanı when shifted after İmsak) with
- * highlighted current/upcoming prayer slot.
+ * Premium persistent Prayer Times Notification Bar (Android 8–17 / Samsung One UI):
+ * - Protected against "Clear All" (Temizle) via FLAG_NO_CLEAR + instant deleteIntent restore
+ * - Selectable themes: Emerald (Zümrüt), Night (Gece), System (Açık/Koyu)
+ * - Always-visible color-coded crescent countdown badge + dynamic urgency progress bar
+ *   (60–31 min Green -> 30–16 min Gold -> 15–6 min Orange -> 5–1 min Red)
+ * - Live ticking Chronometer (0% background CPU) + crisp 6/7-prayer timetable
  */
 object OngoingPrayerNotificationHelper {
 
@@ -44,11 +48,11 @@ object OngoingPrayerNotificationHelper {
         }
     }
 
-    fun update(context: Context) {
+    fun update(context: Context, previewMinutesOverride: Int? = null) {
         val appCtx = context.applicationContext
         val app = appCtx as? NamazApp ?: return
         val settings = app.settingsRepository.current()
-        if (!settings.persistentPrayerBarEnabled) {
+        if (!settings.persistentPrayerBarEnabled && previewMinutesOverride == null) {
             cancel(appCtx)
             return
         }
@@ -77,7 +81,6 @@ object OngoingPrayerNotificationHelper {
         val todayImsakZdt = today.zonedDateTime(PrayerType.IMSAK)
         val showSabahColToday = todaySabahZdt.isAfter(todayImsakZdt)
 
-        // Build chronological timeline for today to find the exact upcoming event & current active slot
         val todayEvents = buildList {
             add(BarSlot.IMSAK to todayImsakZdt)
             if (showSabahColToday) add(BarSlot.SABAH to todaySabahZdt)
@@ -90,6 +93,7 @@ object OngoingPrayerNotificationHelper {
 
         var nextSlot = BarSlot.IMSAK
         var nextZdt = tomorrow.zonedDateTime(PrayerType.IMSAK)
+        var prevZdt = today.zonedDateTime(PrayerType.YATSI)
         var currentSlot = BarSlot.YATSI
         var isTomorrow = true
 
@@ -98,6 +102,7 @@ object OngoingPrayerNotificationHelper {
             if (zdt.isAfter(nowZdt)) {
                 nextSlot = slot
                 nextZdt = zdt
+                prevZdt = if (i > 0) todayEvents[i - 1].second else today.zonedDateTime(PrayerType.YATSI).minusDays(1)
                 currentSlot = if (i > 0) todayEvents[i - 1].first else BarSlot.YATSI
                 isTomorrow = false
                 break
@@ -108,53 +113,65 @@ object OngoingPrayerNotificationHelper {
         val displaySabahZdt = if (isTomorrow) tomorrowSabahZdt else todaySabahZdt
         val showSabahCol = displaySabahZdt.isAfter(displayDay.zonedDateTime(PrayerType.IMSAK))
 
-        val activeKerahat = KerahatCalculator.findActiveWindow(today, nowZdt)
+        val activeKerahat = if (previewMinutesOverride == null) KerahatCalculator.findActiveWindow(today, nowZdt) else null
         val silentStatus = AutoSilentManager.status.value
         val silentActive = silentStatus.isActive && silentStatus.restoreAtMillis > System.currentTimeMillis()
 
         val countdownTargetZdt = activeKerahat?.endZdt ?: nextZdt
         val nowWallMillis = System.currentTimeMillis()
-        val targetWallMillis = countdownTargetZdt.toInstant().toEpochMilli()
-        val remainingMillis = Duration.between(nowZdt, countdownTargetZdt).toMillis().coerceAtLeast(1_000L)
-        val baseElapsed = SystemClock.elapsedRealtime() + remainingMillis
+        val realTargetWallMillis = countdownTargetZdt.toInstant().toEpochMilli()
+        val effectiveRemainingMillis = if (previewMinutesOverride != null) {
+            previewMinutesOverride * 60_000L
+        } else {
+            Duration.between(nowZdt, countdownTargetZdt).toMillis().coerceAtLeast(1_000L)
+        }
+        val baseElapsed = SystemClock.elapsedRealtime() + effectiveRemainingMillis
 
-        // Dynamic 60 -> 1 minute crescent countdown in top status bar + progressive stage colors
-        val (remainingMinCeil, nextTickMillis) = StatusBarCountdownIcon.computeMinuteAndNextTick(
+        val (realMinCeil, nextTickMillis) = StatusBarCountdownIcon.computeMinuteAndNextTick(
             nowMillis = nowWallMillis,
-            targetMillis = targetWallMillis
+            targetMillis = realTargetWallMillis
         )
-        val inLast60Min = remainingMinCeil in 1..StatusBarCountdownIcon.MAX_COUNTDOWN_MINUTES
+        val displayMinCeil = previewMinutesOverride ?: realMinCeil
+        val inLast60Min = displayMinCeil in 1..StatusBarCountdownIcon.MAX_COUNTDOWN_MINUTES
+
+        if (previewMinutesOverride == null) {
+            if (nextTickMillis != null) {
+                PrayerAlarmScheduler.scheduleStatusBarTick(appCtx, nextTickMillis)
+            } else {
+                PrayerAlarmScheduler.cancelStatusBarTick(appCtx)
+            }
+        }
+
         val stageColor = if (activeKerahat != null) {
-            ContextCompat.getColor(appCtx, R.color.notif_bar_kerahat)
-        } else if (inLast60Min) {
-            StatusBarCountdownIcon.stageColor(remainingMinCeil)
+            StatusBarCountdownIcon.COLOR_ORANGE
         } else {
-            ContextCompat.getColor(appCtx, R.color.notif_bar_accent)
-        }
-        val coloredBadgeBitmap = if (inLast60Min) {
-            StatusBarCountdownIcon.createColoredCrescentBadgeBitmap(remainingMinCeil)
-        } else null
-
-        if (nextTickMillis != null) {
-            PrayerAlarmScheduler.scheduleStatusBarTick(appCtx, nextTickMillis)
-        } else {
-            PrayerAlarmScheduler.cancelStatusBarTick(appCtx)
+            StatusBarCountdownIcon.stageColor(displayMinCeil)
         }
 
-        val countdownPrefix = if (activeKerahat != null) {
-            "Kerahat"
+        val progressFraction = if (inLast60Min) {
+            ((60f - displayMinCeil.toFloat()) / 60f).coerceIn(0.05f, 1f)
         } else {
-            dativeLabel(nextSlot)
+            val totalSec = Duration.between(prevZdt, nextZdt).seconds.coerceAtLeast(1L)
+            val elapsedSec = Duration.between(prevZdt, nowZdt).seconds.coerceIn(0L, totalSec)
+            (elapsedSec.toFloat() / totalSec.toFloat()).coerceIn(0.05f, 1f)
         }
+
+        val badgeBitmap = StatusBarCountdownIcon.createColoredCrescentBadgeBitmap(displayMinCeil)
+
+        val countdownPrefix = if (activeKerahat != null) "Kerahat" else dativeLabel(nextSlot)
         val nextShortLabel = shortLabel(nextSlot)
         val nextTimeStr = nextZdt.toLocalTime().format(TIME_FMT)
-        val subTextHeader = if (inLast60Min && activeKerahat == null) {
-            "${settings.location.displayTitle} • $nextShortLabel: $nextTimeStr (${remainingMinCeil} dk)"
+        val subTextHeader = if (previewMinutesOverride != null) {
+            "Renk Önizleme • ${StatusBarCountdownIcon.stageLabelTr(displayMinCeil)}"
+        } else if (inLast60Min && activeKerahat == null) {
+            "${settings.location.displayTitle} • $nextShortLabel: $nextTimeStr (${displayMinCeil} dk)"
         } else {
             "${settings.location.displayTitle} • $nextShortLabel: $nextTimeStr"
         }
 
         val footerText = when {
+            previewMinutesOverride != null ->
+                "Renk Testi: ${StatusBarCountdownIcon.stageLabelTr(displayMinCeil)} (${displayMinCeil} dk kaldı)"
             silentActive -> {
                 val restoreStr = Instant.ofEpochMilli(silentStatus.restoreAtMillis)
                     .atZone(ZoneId.systemDefault())
@@ -170,23 +187,64 @@ object OngoingPrayerNotificationHelper {
         val collapsed = RemoteViews(appCtx.packageName, R.layout.notification_prayer_bar_collapsed)
         val expanded = RemoteViews(appCtx.packageName, R.layout.notification_prayer_bar_expanded)
 
-        val primaryColor = ContextCompat.getColor(appCtx, R.color.notif_bar_text_primary)
-        val secondaryColor = ContextCompat.getColor(appCtx, R.color.notif_bar_text_secondary)
-        val highlightColor = ContextCompat.getColor(appCtx, R.color.notif_bar_highlight_text)
+        // Theme palette
+        val theme = settings.notificationBarTheme
+        val isDarkRichCard = theme == NotificationBarTheme.EMERALD || theme == NotificationBarTheme.NIGHT
+        val cardBgRes = when (theme) {
+            NotificationBarTheme.EMERALD -> R.drawable.bg_notif_card_emerald
+            NotificationBarTheme.NIGHT -> R.drawable.bg_notif_card_night
+            NotificationBarTheme.SYSTEM -> 0
+        }
+        val activeSlotBgRes = if (isDarkRichCard) R.drawable.bg_notif_active_slot_dark else R.drawable.bg_notif_active_slot
 
-        fun populate(rv: RemoteViews, includeFooter: Boolean) {
-            if (coloredBadgeBitmap != null) {
-                rv.setViewVisibility(R.id.nb_crescent_badge, View.VISIBLE)
-                rv.setImageViewBitmap(R.id.nb_crescent_badge, coloredBadgeBitmap)
-            } else {
-                rv.setViewVisibility(R.id.nb_crescent_badge, View.GONE)
+        val primaryColor = if (isDarkRichCard) Color.WHITE else ContextCompat.getColor(appCtx, R.color.notif_bar_text_primary)
+        val secondaryColor = if (isDarkRichCard) Color.argb(205, 232, 245, 239) else ContextCompat.getColor(appCtx, R.color.notif_bar_text_secondary)
+        val highlightColor = if (isDarkRichCard) Color.parseColor("#F6DF9E") else ContextCompat.getColor(appCtx, R.color.notif_bar_highlight_text)
+        val countdownTextColor = when {
+            inLast60Min || activeKerahat != null -> {
+                // Brighten urgency tones slightly on dark rich cards so Green/Gold/Orange/Red pop crisply
+                if (isDarkRichCard) brightUrgencyOnDark(displayMinCeil, activeKerahat != null) else stageColor
             }
+            isDarkRichCard -> Color.parseColor("#F6DF9E")
+            else -> ContextCompat.getColor(appCtx, R.color.notif_bar_accent)
+        }
+        val progressTrackColor = if (isDarkRichCard) Color.argb(55, 255, 255, 255) else Color.argb(38, 11, 107, 79)
+        val progressFillColor = if (isDarkRichCard && (inLast60Min || activeKerahat != null)) {
+            brightUrgencyOnDark(displayMinCeil, activeKerahat != null)
+        } else if (isDarkRichCard) {
+            Color.parseColor("#F6DF9E")
+        } else {
+            stageColor
+        }
+        val progressBitmap = StatusBarCountdownIcon.createUrgencyProgressBitmap(
+            progressFraction = progressFraction,
+            stageColor = progressFillColor,
+            trackColor = progressTrackColor
+        )
+
+        fun populate(rv: RemoteViews, isExpanded: Boolean) {
+            rv.setInt(R.id.nb_root, "setBackgroundResource", cardBgRes)
+            rv.setViewVisibility(R.id.nb_crescent_badge, View.VISIBLE)
+            rv.setImageViewBitmap(R.id.nb_crescent_badge, badgeBitmap)
+            rv.setImageViewBitmap(R.id.nb_progress_bar, progressBitmap)
 
             rv.setTextViewText(R.id.nb_left_info, displayDay.hijriDateText)
+            rv.setTextColor(R.id.nb_left_info, if (isExpanded) primaryColor else secondaryColor)
             rv.setTextViewText(R.id.nb_countdown_label, countdownPrefix)
-            rv.setTextColor(R.id.nb_countdown, stageColor)
+            rv.setTextColor(R.id.nb_countdown_label, if (isExpanded) secondaryColor else primaryColor)
+            rv.setTextColor(R.id.nb_countdown, countdownTextColor)
             rv.setChronometerCountDown(R.id.nb_countdown, true)
             rv.setChronometer(R.id.nb_countdown, baseElapsed, null, true)
+
+            if (isExpanded) {
+                val subLine = if (inLast60Min) {
+                    "${StatusBarCountdownIcon.stageLabelTr(displayMinCeil)} • $nextShortLabel $nextTimeStr"
+                } else {
+                    "${settings.location.displayTitle} • Sıradaki: $nextShortLabel $nextTimeStr"
+                }
+                rv.setTextViewText(R.id.nb_stage_sub, subLine)
+                rv.setTextColor(R.id.nb_stage_sub, if (inLast60Min) countdownTextColor else secondaryColor)
+            }
 
             rv.setViewVisibility(R.id.nb_col_sabah, if (showSabahCol) View.VISIBLE else View.GONE)
 
@@ -200,32 +258,31 @@ object OngoingPrayerNotificationHelper {
                 SlotIds(BarSlot.YATSI, R.id.nb_col_yatsi, R.id.nb_lbl_yatsi, R.id.nb_time_yatsi, displayDay.times[PrayerType.YATSI]?.format(TIME_FMT) ?: "--:--")
             )
 
-            // Highlight the current prayer window (just like Ezan Vakti Pro highlights Yatsı at 19:42)
-            val activeHighlightSlot = currentSlot
             for (item in slotData) {
                 rv.setTextViewText(item.timeId, item.timeStr)
-                val isActive = item.slot == activeHighlightSlot
+                val isActive = item.slot == currentSlot
                 rv.setInt(
                     item.colId,
                     "setBackgroundResource",
-                    if (isActive) R.drawable.bg_notif_active_slot else 0
+                    if (isActive) activeSlotBgRes else 0
                 )
                 rv.setTextColor(item.lblId, if (isActive) highlightColor else secondaryColor)
                 rv.setTextColor(item.timeId, if (isActive) highlightColor else primaryColor)
             }
 
-            if (includeFooter) {
+            if (isExpanded) {
                 if (footerText != null) {
                     rv.setViewVisibility(R.id.nb_status_footer, View.VISIBLE)
                     rv.setTextViewText(R.id.nb_status_footer, footerText)
+                    rv.setTextColor(R.id.nb_status_footer, countdownTextColor)
                 } else {
                     rv.setViewVisibility(R.id.nb_status_footer, View.GONE)
                 }
             }
         }
 
-        populate(collapsed, includeFooter = false)
-        populate(expanded, includeFooter = true)
+        populate(collapsed, isExpanded = false)
+        populate(expanded, isExpanded = true)
 
         val openPi = PendingIntent.getActivity(
             appCtx,
@@ -236,7 +293,6 @@ object OngoingPrayerNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Android 14-17 "Clear All" (Temizle) protection: instantly re-post if user clears all notifications
         val deleteRestorePi = PendingIntent.getBroadcast(
             appCtx,
             NOTIFICATION_ID + 1,
@@ -265,7 +321,7 @@ object OngoingPrayerNotificationHelper {
 
         if (inLast60Min) {
             val statusIcon = IconCompat.createWithBitmap(
-                StatusBarCountdownIcon.createMonochromeStatusBarBitmap(remainingMinCeil)
+                StatusBarCountdownIcon.createMonochromeStatusBarBitmap(displayMinCeil)
             )
             builder.setSmallIcon(statusIcon)
         } else {
@@ -278,6 +334,17 @@ object OngoingPrayerNotificationHelper {
 
         runCatching {
             NotificationManagerCompat.from(appCtx).notify(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun brightUrgencyOnDark(remainingMin: Int, isKerahat: Boolean): Int {
+        if (isKerahat) return Color.parseColor("#FFB74D")
+        return when {
+            remainingMin <= 5 -> Color.parseColor("#FF6B6B")
+            remainingMin <= 15 -> Color.parseColor("#FF9248")
+            remainingMin <= 30 -> Color.parseColor("#FFD166")
+            remainingMin <= 60 -> Color.parseColor("#4ADE80")
+            else -> Color.parseColor("#F6DF9E")
         }
     }
 

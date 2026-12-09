@@ -10,8 +10,9 @@ import android.graphics.Typeface
 import kotlin.math.ceil
 
 /**
- * Generates dynamic status-bar crescent countdown icons (60 -> 1 min) and
- * time-sensitive color-shifting badges as the next prayer approaches.
+ * Generates dynamic status-bar crescent countdown icons (60 -> 1 min),
+ * full-color urgency badges (Green -> Gold -> Orange -> Red),
+ * progress bar bitmaps, and Android 16 ProgressStyle tracker icons.
  */
 object StatusBarCountdownIcon {
 
@@ -32,11 +33,28 @@ object StatusBarCountdownIcon {
         else -> COLOR_CALM_EMERALD
     }
 
+    fun stageLabelTr(remainingMinutes: Int): String = when {
+        remainingMinutes <= 5 -> "Son 5 dk (Kırmızı)"
+        remainingMinutes <= 15 -> "Son 15 dk (Turuncu)"
+        remainingMinutes <= 30 -> "Son 30 dk (Altın)"
+        remainingMinutes <= 60 -> "Son 60 dk (Yeşil)"
+        else -> "Normal (Zümrüt)"
+    }
+
+    fun formatCompactRemaining(remainingMinutes: Int): String {
+        val safe = remainingMinutes.coerceAtLeast(1)
+        return if (safe <= 60) {
+            "$safe dk"
+        } else {
+            val h = safe / 60
+            val m = safe % 60
+            if (m == 0) "${h}s" else "${h}s ${m}d"
+        }
+    }
+
     /**
      * Computes remaining whole ceiling minutes (e.g. 59m 01s -> 60, 0m 40s -> 1)
      * and the exact epoch timestamp for the next status-bar update tick.
-     * - While > 60 min remain: schedules a single wake-up right when the 60-minute window starts (zero wakeups before then).
-     * - While 1..60 min remain: schedules the exact next minute rollover (60 -> 59 -> ... -> 1).
      */
     fun computeMinuteAndNextTick(nowMillis: Long, targetMillis: Long): Pair<Int, Long?> {
         val remMs = targetMillis - nowMillis
@@ -47,7 +65,6 @@ object StatusBarCountdownIcon {
         } else if (remMinCeil > 1) {
             targetMillis - (remMinCeil - 1L) * 60_000L + 500L
         } else {
-            // Final minute: prayer arrival alarm refreshes right at 00:00
             null
         }
         val safeTick = nextTick?.takeIf { it > nowMillis + 1_000L }
@@ -64,12 +81,11 @@ object StatusBarCountdownIcon {
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
-        val crescentPath = buildCrescentPath(size.toFloat())
         val crescentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.FILL
         }
-        canvas.drawPath(crescentPath, crescentPaint)
+        canvas.drawPath(buildCrescentPath(size.toFloat()), crescentPaint)
 
         val label = mins.toString()
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -87,12 +103,12 @@ object StatusBarCountdownIcon {
     }
 
     /**
-     * Draws a vibrant color-coded rounded crescent countdown badge (Green -> Gold -> Orange -> Red)
-     * shown inside the notification card and lock screen.
+     * Draws a vibrant color-coded rounded crescent countdown badge:
+     * - 1..60 min: Green -> Gold -> Orange -> Red with exact minute number
+     * - > 60 min: Deep Emerald with remaining hours (e.g. "3s")
      */
     fun createColoredCrescentBadgeBitmap(remainingMinutes: Int): Bitmap {
-        val mins = remainingMinutes.coerceIn(1, MAX_COUNTDOWN_MINUTES)
-        val color = stageColor(mins)
+        val color = stageColor(remainingMinutes)
         val size = 96
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -101,9 +117,15 @@ object StatusBarCountdownIcon {
             this.color = color
             style = Paint.Style.FILL
         }
-        canvas.drawRoundRect(RectF(2f, 2f, size - 2f, size - 2f), 24f, 24f, bgPaint)
+        canvas.drawRoundRect(RectF(2f, 2f, size - 2f, size - 2f), 26f, 26f, bgPaint)
 
-        // Subtle crescent arc along left/bottom edge
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = Color.argb(95, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        canvas.drawRoundRect(RectF(3f, 3f, size - 3f, size - 3f), 25f, 25f, borderPaint)
+
         canvas.save()
         canvas.translate(8f, 8f)
         canvas.scale(0.83f, 0.83f)
@@ -114,12 +136,21 @@ object StatusBarCountdownIcon {
         canvas.drawPath(buildCrescentPath(size.toFloat()), crescentPaint)
         canvas.restore()
 
-        val label = mins.toString()
+        val label = if (remainingMinutes in 1..MAX_COUNTDOWN_MINUTES) {
+            remainingMinutes.toString()
+        } else {
+            val h = (remainingMinutes / 60).coerceAtLeast(1)
+            "${h}s"
+        }
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = Color.WHITE
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            textSize = if (label.length >= 2) 40f else 46f
+            textSize = when (label.length) {
+                1 -> 44f
+                2 -> 38f
+                else -> 30f
+            }
         }
         val fm = textPaint.fontMetrics
         val textCenterX = size * 0.60f
@@ -129,7 +160,65 @@ object StatusBarCountdownIcon {
         return bmp
     }
 
-    private fun buildCrescentPath(size: Float): Path {
+    /** Compact circular tracker icon used on Android 16 Notification.ProgressStyle bar. */
+    fun createTrackerCrescentBitmap(stageColor: Int): Bitmap {
+        val size = 64
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+
+        val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = stageColor
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(size / 2f, size / 2f, size * 0.46f, circlePaint)
+
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        canvas.drawCircle(size / 2f, size / 2f, size * 0.44f, ringPaint)
+
+        canvas.save()
+        canvas.translate(11f, 11f)
+        canvas.scale(0.66f, 0.66f)
+        val crescentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+        canvas.drawPath(buildCrescentPath(size.toFloat()), crescentPaint)
+        canvas.restore()
+        return bmp
+    }
+
+    /** Renders a crisp horizontal urgency progress bar bitmap for RemoteViews & widgets. */
+    fun createUrgencyProgressBitmap(
+        progressFraction: Float,
+        stageColor: Int,
+        trackColor: Int
+    ): Bitmap {
+        val w = 360
+        val h = 14
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val radius = h / 2f
+
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = trackColor
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, trackPaint)
+
+        val fillW = (w * progressFraction.coerceIn(0.03f, 1f)).coerceAtLeast(h.toFloat())
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = stageColor
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(RectF(0f, 0f, fillW, h.toFloat()), radius, radius, fillPaint)
+        return bmp
+    }
+
+    fun buildCrescentPath(size: Float): Path {
         val outer = Path().apply {
             addCircle(size * 0.46f, size * 0.52f, size * 0.44f, Path.Direction.CW)
         }

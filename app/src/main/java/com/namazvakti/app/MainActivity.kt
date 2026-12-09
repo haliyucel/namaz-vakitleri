@@ -50,11 +50,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.namazvakti.app.alarm.AutoSilentManager
 import com.namazvakti.app.alarm.CountdownNotificationHelper
+import com.namazvakti.app.alarm.LiveUpdateNowBarHelper
 import com.namazvakti.app.alarm.OngoingPrayerNotificationHelper
 import com.namazvakti.app.alarm.PrayerAlarmScheduler
 import com.namazvakti.app.data.GpsDetectionResult
 import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.service.AdhanPlaybackService
+import com.namazvakti.app.service.FloatingCountdownOverlayService
 import com.namazvakti.app.ui.screens.ImsakiyeDialog
 import com.namazvakti.app.ui.screens.LocationScreen
 import com.namazvakti.app.ui.screens.NearbyMosquesDialog
@@ -67,6 +69,7 @@ import com.namazvakti.app.ui.theme.NamazTheme
 import com.namazvakti.app.update.GitHubUpdateManager
 import com.namazvakti.app.update.UpdateCheckResult
 import com.namazvakti.app.update.UpdateUiState
+import com.namazvakti.app.widget.PrayerTimelineWidgetProvider
 import com.namazvakti.app.widget.PrayerWidgetProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -116,6 +119,9 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
     var showInstallPermissionDialog by remember { mutableStateOf(false) }
     var showImsakiyeDialog by remember { mutableStateOf(false) }
     var showNearbyMosquesDialog by remember { mutableStateOf(false) }
+    var activeColorPreviewMinutes by remember { mutableStateOf<Int?>(null) }
+    var hasOverlayPerm by remember { mutableStateOf(FloatingCountdownOverlayService.canDrawOverlays(activity)) }
+    var hasPromotedPerm by remember { mutableStateOf(LiveUpdateNowBarHelper.canPostPromoted(activity)) }
 
     fun installDownloadedApk(apkPath: String) {
         val file = File(apkPath)
@@ -180,8 +186,16 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 permissions = readPermissions()
+                hasOverlayPerm = FloatingCountdownOverlayService.canDrawOverlays(activity)
+                hasPromotedPerm = LiveUpdateNowBarHelper.canPostPromoted(activity)
                 AutoSilentManager.syncState(activity)
-                OngoingPrayerNotificationHelper.update(activity)
+                OngoingPrayerNotificationHelper.update(activity, activeColorPreviewMinutes)
+                LiveUpdateNowBarHelper.update(activity, activeColorPreviewMinutes)
+                FloatingCountdownOverlayService.sync(
+                    activity,
+                    enabled = app.settingsRepository.current().floatingBadgeEnabled,
+                    previewMinutesOverride = activeColorPreviewMinutes
+                )
                 val apkPath = updateState.downloadedApkPath
                 if (updateState.awaitingInstallPermission &&
                     !apkPath.isNullOrBlank() &&
@@ -253,7 +267,14 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
             )
             PrayerAlarmScheduler.rescheduleAll(activity, currentSettings, app.prayerTimesRepository)
             PrayerWidgetProvider.updateAll(activity)
-            OngoingPrayerNotificationHelper.update(activity)
+            PrayerTimelineWidgetProvider.updateAll(activity)
+            OngoingPrayerNotificationHelper.update(activity, activeColorPreviewMinutes)
+            LiveUpdateNowBarHelper.update(activity, activeColorPreviewMinutes)
+            FloatingCountdownOverlayService.sync(
+                activity,
+                enabled = currentSettings.floatingBadgeEnabled,
+                previewMinutesOverride = activeColorPreviewMinutes
+            )
             isRefreshing = false
         }
     }
@@ -266,7 +287,14 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
         val next = app.settingsRepository.update(transform)
         PrayerAlarmScheduler.rescheduleAll(activity, next, app.prayerTimesRepository)
         PrayerWidgetProvider.updateAll(activity)
-        OngoingPrayerNotificationHelper.update(activity)
+        PrayerTimelineWidgetProvider.updateAll(activity)
+        OngoingPrayerNotificationHelper.update(activity, activeColorPreviewMinutes)
+        LiveUpdateNowBarHelper.update(activity, activeColorPreviewMinutes)
+        FloatingCountdownOverlayService.sync(
+            activity,
+            enabled = next.floatingBadgeEnabled,
+            previewMinutesOverride = activeColorPreviewMinutes
+        )
     }
 
     // Permission launchers
@@ -508,6 +536,9 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                     todayPrayers = todayPrayers,
                     hasDndPermission = permissions.hasDndPolicy,
                     hasFullScreenPermission = permissions.hasFullScreenIntent,
+                    hasOverlayPermission = hasOverlayPerm,
+                    hasPromotedNotifPermission = hasPromotedPerm,
+                    activeColorPreviewMinutes = activeColorPreviewMinutes,
                     currentlyPlayingAdhan = playingAdhan,
                     onUpdateSettings = { updateAndReschedule(it) },
                     onPreviewAdhan = { prayer ->
@@ -516,6 +547,30 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                     onStopAdhan = { AdhanPlaybackService.stop(activity) },
                     onOpenDndSettings = { openDndSettings() },
                     onOpenFullScreenSettings = { openFullScreenSettings() },
+                    onOpenOverlaySettings = {
+                        runCatching {
+                            activity.startActivity(FloatingCountdownOverlayService.createOverlayPermissionIntent(activity))
+                        }
+                    },
+                    onOpenPromotedNotifSettings = {
+                        runCatching {
+                            activity.startActivity(LiveUpdateNowBarHelper.createPromotionSettingsIntent(activity))
+                        }
+                    },
+                    onPreviewColorStage = { previewMin ->
+                        activeColorPreviewMinutes = previewMin
+                        OngoingPrayerNotificationHelper.update(activity, previewMin)
+                        LiveUpdateNowBarHelper.update(activity, previewMin)
+                        if (settings.floatingBadgeEnabled && hasOverlayPerm) {
+                            FloatingCountdownOverlayService.sync(activity, true, previewMin)
+                        }
+                        val msg = if (previewMin != null) {
+                            "Renk önizleme aktif (${previewMin} dk) — bildirim çubuğunu aşağı çekip görebilirsiniz."
+                        } else {
+                            "Canlı vakit moduna dönüldü."
+                        }
+                        Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
+                    },
                     onTestWarningNotification = { sendTestWarningNotification() },
                     onTestKerahatNotification = { sendTestKerahatNotification() },
                     onTestAutoSilent15Sec = { testAutoSilent15Sec() },
@@ -525,6 +580,16 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                             Toast.makeText(
                                 activity,
                                 "Ana ekrana uzun basıp Widget'lar → Namaz Vakitleri seçeneğinden ekleyebilirsiniz.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    },
+                    onAddTimelineWidget = {
+                        val pinned = PrayerTimelineWidgetProvider.requestPin(activity)
+                        if (!pinned) {
+                            Toast.makeText(
+                                activity,
+                                "Ana ekrana uzun basıp Widget'lar → Namaz Vakitleri (Zaman Çizelgesi) seçeneğinden ekleyebilirsiniz.",
                                 Toast.LENGTH_LONG
                             ).show()
                         }

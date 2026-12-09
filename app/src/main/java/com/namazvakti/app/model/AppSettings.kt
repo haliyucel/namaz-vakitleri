@@ -15,6 +15,17 @@ enum class SabahAdhanMode(val label: String) {
     }
 }
 
+enum class NotificationBarTheme(val label: String) {
+    SYSTEM("Sistem"),
+    EMERALD("Zümrüt"),
+    NIGHT("Gece");
+
+    companion object {
+        fun fromNameOrDefault(name: String?): NotificationBarTheme =
+            entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: EMERALD
+    }
+}
+
 data class AppSettings(
     val location: LocationInfo = LocationInfo.DEFAULT_ISTANBUL,
     val calculationMethod: CalculationMethod = CalculationMethod.DIYANET,
@@ -31,6 +42,10 @@ data class AppSettings(
     val sahurMinutesBefore: Int = 60,
     val kandilReminderEnabled: Boolean = true,
     val persistentPrayerBarEnabled: Boolean = true,
+    val notificationBarTheme: NotificationBarTheme = NotificationBarTheme.EMERALD,
+    val liveUpdateChipEnabled: Boolean = true,
+    val floatingBadgeEnabled: Boolean = false,
+    val floatingBadgeOnlyLast60Min: Boolean = false,
     val sabahAdhanMode: SabahAdhanMode = SabahAdhanMode.DIYANET_BEFORE_SUNRISE,
     val sabahAdhanDelayMinutes: Int = DEFAULT_SABAH_ADHAN_DELAY_MINUTES,
     val alertEnabledPrayers: Set<PrayerType> = PrayerType.entries.toSet(),

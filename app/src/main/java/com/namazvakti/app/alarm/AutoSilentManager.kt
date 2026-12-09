@@ -175,6 +175,7 @@ object AutoSilentManager {
 
         PrayerAlarmScheduler.scheduleRestoreSound(appCtx, restoreAt)
         OngoingPrayerNotificationHelper.update(appCtx)
+        LiveUpdateNowBarHelper.update(appCtx)
         if (postStandaloneNotification) {
             showOngoingSilentNotification(appCtx, prayerName, restoreAt)
         }
@@ -250,6 +251,7 @@ object AutoSilentManager {
 
         // Do NOT post an extra "Sesli Moda Geçildi" notification to avoid notification clutter.
         OngoingPrayerNotificationHelper.update(appCtx)
+        LiveUpdateNowBarHelper.update(appCtx)
         return restored
     }
 

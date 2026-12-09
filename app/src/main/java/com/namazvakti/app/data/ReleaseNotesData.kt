@@ -17,6 +17,17 @@ object ReleaseNotesData {
 
     val entries: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
+            version = "v1.2.0",
+            date = "10.12.2026",
+            title = "Samsung Now Bar, Premium Renkli Bildirim Kartı, Yüzen Hilal Rozeti ve Zaman Çizelgesi Widget'ı",
+            changes = listOf(
+                "Android 16–17 / Samsung One UI 8–9 için Now Bar ve Üst Çubuk Canlı Hapı (Live Updates + 4 renk segmentli ilerleme çubuğu ve kayan hilal göstergesi) eklendi.",
+                "Bildirim Çubuğu Vakit Kartı yenilendi: Zümrüt, Gece ve Sistem temaları, renk değiştiren ilerleme çubuğu, her zaman görünür renkli hilal rozeti ve Ayarlar'da anında 4 renk önizleme (45 / 22 / 10 / 3 dk) testi eklendi.",
+                "Ekranın üst köşesinde gerçek Yeşil → Altın Sarısı → Turuncu → Kırmızı renk değiştiren, sürüklenebilir Yüzen Mini Hilal Rozeti eklendi (isteğe bağlı açılır).",
+                "Kilit ve ana ekran için ince Zaman Çizelgesi Kapsül Widget'ı eklendi."
+            )
+        ),
+        ReleaseNoteEntry(
             version = "v1.1.6",
             date = "09.12.2026",
             title = "Temizle Korumalı Bildirim Kartı ve Hilal İçinde 60 dk Geri Sayım",

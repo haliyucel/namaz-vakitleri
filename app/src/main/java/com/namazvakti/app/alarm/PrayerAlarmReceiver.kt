@@ -17,6 +17,7 @@ import com.namazvakti.app.R
 import com.namazvakti.app.domain.KerahatType
 import com.namazvakti.app.model.PrayerType
 import com.namazvakti.app.service.AdhanPlaybackService
+import com.namazvakti.app.widget.PrayerTimelineWidgetProvider
 import com.namazvakti.app.widget.PrayerWidgetProvider
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -390,10 +391,15 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     if (settings.persistentPrayerBarEnabled) {
                         OngoingPrayerNotificationHelper.update(context)
                     }
+                    if (settings.liveUpdateChipEnabled) {
+                        LiveUpdateNowBarHelper.update(context)
+                    }
                 }
 
                 ACTION_STATUS_BAR_TICK -> {
                     OngoingPrayerNotificationHelper.update(context)
+                    LiveUpdateNowBarHelper.update(context)
+                    PrayerTimelineWidgetProvider.updateAll(context)
                 }
             }
 
@@ -414,7 +420,9 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 )
             ) {
                 PrayerWidgetProvider.updateAll(context)
+                PrayerTimelineWidgetProvider.updateAll(context)
                 OngoingPrayerNotificationHelper.update(context)
+                LiveUpdateNowBarHelper.update(context)
             }
         } finally {
             runCatching {
