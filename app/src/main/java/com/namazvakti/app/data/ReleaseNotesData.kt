@@ -17,6 +17,16 @@ object ReleaseNotesData {
 
     val entries: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
+            version = "v1.1.6",
+            date = "09.12.2026",
+            title = "Temizle Korumalı Bildirim Kartı ve Hilal İçinde 60 dk Geri Sayım",
+            changes = listOf(
+                "Bildirim çubuğu vakit kartına 'Temizle' koruması (FLAG_NO_CLEAR + otomatik geri yükleme) eklendi; tüm bildirimleri temizlediğinizde vakit kartı kaybolmadan kalır.",
+                "Namaza son 60 dakika kaldığında üst durum çubuğunda (saat/batarya satırında) hilal içinde 60'tan 1'e geri sayan canlı dakika simgesi gösterilir.",
+                "Zaman daraldıkça bildirim kartındaki hilal rozeti ve geri sayım rengi otomatik olarak Yeşil (60–31 dk) → Altın Sarısı (30–16 dk) → Turuncu (15–6 dk) → Kırmızı (5–1 dk) şeklinde değişir."
+            )
+        ),
+        ReleaseNoteEntry(
             version = "v1.1.5",
             date = "08.12.2026",
             title = "Bildirim Çubuğu Vakit Kartı, Ses Koruma ve Bildirim Temizliği",

@@ -23,6 +23,7 @@ object PrayerAlarmScheduler {
     private const val REQ_DAILY_RESCHEDULE = 9902
     private const val REQ_TEST_SILENT = 9903
     private const val REQ_TEST_WARNING = 9904
+    private const val REQ_STATUS_BAR_TICK = 9905
     private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
 
     fun canScheduleExactAlarms(context: Context): Boolean {
@@ -378,6 +379,27 @@ object PrayerAlarmScheduler {
             am.cancel(pi)
             pi.cancel()
         }
+    }
+
+    /** Lightweight exact alarm for the 60->1 min status-bar crescent countdown (zero AlarmClock icon). */
+    fun scheduleStatusBarTick(context: Context, triggerAtMillis: Long) {
+        val appCtx = context.applicationContext
+        val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val pi = PendingIntent.getBroadcast(
+            appCtx,
+            REQ_STATUS_BAR_TICK,
+            Intent(appCtx, PrayerAlarmReceiver::class.java).apply {
+                action = PrayerAlarmReceiver.ACTION_STATUS_BAR_TICK
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        setAlarmCompat(appCtx, am, triggerAtMillis, pi, useAlarmClock = false)
+    }
+
+    fun cancelStatusBarTick(context: Context) {
+        val appCtx = context.applicationContext
+        val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        cancelAlarm(appCtx, am, REQ_STATUS_BAR_TICK, PrayerAlarmReceiver.ACTION_STATUS_BAR_TICK)
     }
 
     private fun scheduleExact(

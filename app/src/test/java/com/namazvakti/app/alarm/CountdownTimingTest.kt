@@ -98,4 +98,33 @@ class CountdownTimingTest {
         assertEquals(AudioManager.RINGER_MODE_VIBRATE, planKeepVibrate.targetRingerMode)
         assertNull(planKeepVibrate.ringVolume)
     }
+
+    @Test
+    fun statusBarCountdownStagesAndTickSchedulingAreExact() {
+        assertEquals(StatusBarCountdownIcon.COLOR_CALM_EMERALD, StatusBarCountdownIcon.stageColor(61))
+        assertEquals(StatusBarCountdownIcon.COLOR_GREEN, StatusBarCountdownIcon.stageColor(60))
+        assertEquals(StatusBarCountdownIcon.COLOR_GREEN, StatusBarCountdownIcon.stageColor(31))
+        assertEquals(StatusBarCountdownIcon.COLOR_GOLD, StatusBarCountdownIcon.stageColor(30))
+        assertEquals(StatusBarCountdownIcon.COLOR_GOLD, StatusBarCountdownIcon.stageColor(16))
+        assertEquals(StatusBarCountdownIcon.COLOR_ORANGE, StatusBarCountdownIcon.stageColor(15))
+        assertEquals(StatusBarCountdownIcon.COLOR_ORANGE, StatusBarCountdownIcon.stageColor(6))
+        assertEquals(StatusBarCountdownIcon.COLOR_RED, StatusBarCountdownIcon.stageColor(5))
+        assertEquals(StatusBarCountdownIcon.COLOR_RED, StatusBarCountdownIcon.stageColor(1))
+
+        val target = 1_800_000_000_000L
+        // 90 minutes left -> 1 single wakeup scheduled right at T-60m
+        val (min90, tick90) = StatusBarCountdownIcon.computeMinuteAndNextTick(target - 90L * 60_000L, target)
+        assertEquals(90, min90)
+        assertEquals(target - 60L * 60_000L + 500L, tick90)
+
+        // 59m 59.5s left -> displays 60, next tick right at T-59m
+        val (min60, tick60) = StatusBarCountdownIcon.computeMinuteAndNextTick(target - 60L * 60_000L + 500L, target)
+        assertEquals(60, min60)
+        assertEquals(target - 59L * 60_000L + 500L, tick60)
+
+        // 45s left -> displays 1, no further tick (prayer arrival handles 00:00)
+        val (min1, tick1) = StatusBarCountdownIcon.computeMinuteAndNextTick(target - 45_000L, target)
+        assertEquals(1, min1)
+        assertNull(tick1)
+    }
 }

@@ -1,5 +1,6 @@
 package com.namazvakti.app.alarm
 
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.IconCompat
 import com.namazvakti.app.MainActivity
 import com.namazvakti.app.NamazApp
 import com.namazvakti.app.R
@@ -35,8 +37,10 @@ object OngoingPrayerNotificationHelper {
     private enum class BarSlot { IMSAK, SABAH, GUNES, OGLE, IKINDI, AKSAM, YATSI }
 
     fun cancel(context: Context) {
+        val appCtx = context.applicationContext
+        PrayerAlarmScheduler.cancelStatusBarTick(appCtx)
         runCatching {
-            NotificationManagerCompat.from(context.applicationContext).cancel(NOTIFICATION_ID)
+            NotificationManagerCompat.from(appCtx).cancel(NOTIFICATION_ID)
         }
     }
 
@@ -109,8 +113,33 @@ object OngoingPrayerNotificationHelper {
         val silentActive = silentStatus.isActive && silentStatus.restoreAtMillis > System.currentTimeMillis()
 
         val countdownTargetZdt = activeKerahat?.endZdt ?: nextZdt
+        val nowWallMillis = System.currentTimeMillis()
+        val targetWallMillis = countdownTargetZdt.toInstant().toEpochMilli()
         val remainingMillis = Duration.between(nowZdt, countdownTargetZdt).toMillis().coerceAtLeast(1_000L)
         val baseElapsed = SystemClock.elapsedRealtime() + remainingMillis
+
+        // Dynamic 60 -> 1 minute crescent countdown in top status bar + progressive stage colors
+        val (remainingMinCeil, nextTickMillis) = StatusBarCountdownIcon.computeMinuteAndNextTick(
+            nowMillis = nowWallMillis,
+            targetMillis = targetWallMillis
+        )
+        val inLast60Min = remainingMinCeil in 1..StatusBarCountdownIcon.MAX_COUNTDOWN_MINUTES
+        val stageColor = if (activeKerahat != null) {
+            ContextCompat.getColor(appCtx, R.color.notif_bar_kerahat)
+        } else if (inLast60Min) {
+            StatusBarCountdownIcon.stageColor(remainingMinCeil)
+        } else {
+            ContextCompat.getColor(appCtx, R.color.notif_bar_accent)
+        }
+        val coloredBadgeBitmap = if (inLast60Min) {
+            StatusBarCountdownIcon.createColoredCrescentBadgeBitmap(remainingMinCeil)
+        } else null
+
+        if (nextTickMillis != null) {
+            PrayerAlarmScheduler.scheduleStatusBarTick(appCtx, nextTickMillis)
+        } else {
+            PrayerAlarmScheduler.cancelStatusBarTick(appCtx)
+        }
 
         val countdownPrefix = if (activeKerahat != null) {
             "Kerahat"
@@ -119,7 +148,11 @@ object OngoingPrayerNotificationHelper {
         }
         val nextShortLabel = shortLabel(nextSlot)
         val nextTimeStr = nextZdt.toLocalTime().format(TIME_FMT)
-        val subTextHeader = "${settings.location.displayTitle} • $nextShortLabel: $nextTimeStr"
+        val subTextHeader = if (inLast60Min && activeKerahat == null) {
+            "${settings.location.displayTitle} • $nextShortLabel: $nextTimeStr (${remainingMinCeil} dk)"
+        } else {
+            "${settings.location.displayTitle} • $nextShortLabel: $nextTimeStr"
+        }
 
         val footerText = when {
             silentActive -> {
@@ -139,17 +172,19 @@ object OngoingPrayerNotificationHelper {
 
         val primaryColor = ContextCompat.getColor(appCtx, R.color.notif_bar_text_primary)
         val secondaryColor = ContextCompat.getColor(appCtx, R.color.notif_bar_text_secondary)
-        val accentColor = ContextCompat.getColor(appCtx, R.color.notif_bar_accent)
         val highlightColor = ContextCompat.getColor(appCtx, R.color.notif_bar_highlight_text)
-        val kerahatColor = ContextCompat.getColor(appCtx, R.color.notif_bar_kerahat)
 
         fun populate(rv: RemoteViews, includeFooter: Boolean) {
+            if (coloredBadgeBitmap != null) {
+                rv.setViewVisibility(R.id.nb_crescent_badge, View.VISIBLE)
+                rv.setImageViewBitmap(R.id.nb_crescent_badge, coloredBadgeBitmap)
+            } else {
+                rv.setViewVisibility(R.id.nb_crescent_badge, View.GONE)
+            }
+
             rv.setTextViewText(R.id.nb_left_info, displayDay.hijriDateText)
             rv.setTextViewText(R.id.nb_countdown_label, countdownPrefix)
-            rv.setTextColor(
-                R.id.nb_countdown,
-                if (activeKerahat != null) kerahatColor else accentColor
-            )
+            rv.setTextColor(R.id.nb_countdown, stageColor)
             rv.setChronometerCountDown(R.id.nb_countdown, true)
             rv.setChronometer(R.id.nb_countdown, baseElapsed, null, true)
 
@@ -201,14 +236,24 @@ object OngoingPrayerNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(appCtx, NotificationChannels.CHANNEL_ONGOING_TIMES)
-            .setSmallIcon(R.drawable.ic_stat_mosque)
-            .setColor(ContextCompat.getColor(appCtx, R.color.notif_bar_accent))
+        // Android 14-17 "Clear All" (Temizle) protection: instantly re-post if user clears all notifications
+        val deleteRestorePi = PendingIntent.getBroadcast(
+            appCtx,
+            NOTIFICATION_ID + 1,
+            Intent(appCtx, PrayerAlarmReceiver::class.java).apply {
+                action = PrayerAlarmReceiver.ACTION_RESTORE_PRAYER_BAR
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val builder = NotificationCompat.Builder(appCtx, NotificationChannels.CHANNEL_ONGOING_TIMES)
+            .setColor(stageColor)
             .setSubText(subTextHeader)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(collapsed)
             .setCustomBigContentView(expanded)
             .setOngoing(true)
+            .setAutoCancel(false)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -216,7 +261,20 @@ object OngoingPrayerNotificationHelper {
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openPi)
-            .build()
+            .setDeleteIntent(deleteRestorePi)
+
+        if (inLast60Min) {
+            val statusIcon = IconCompat.createWithBitmap(
+                StatusBarCountdownIcon.createMonochromeStatusBarBitmap(remainingMinCeil)
+            )
+            builder.setSmallIcon(statusIcon)
+        } else {
+            builder.setSmallIcon(R.drawable.ic_stat_mosque)
+        }
+
+        val notification = builder.build().apply {
+            flags = flags or Notification.FLAG_NO_CLEAR or Notification.FLAG_ONGOING_EVENT
+        }
 
         runCatching {
             NotificationManagerCompat.from(appCtx).notify(NOTIFICATION_ID, notification)

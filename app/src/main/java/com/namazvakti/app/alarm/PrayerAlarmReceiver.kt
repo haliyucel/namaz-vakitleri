@@ -385,6 +385,16 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         isManual = true
                     )
                 }
+
+                ACTION_RESTORE_PRAYER_BAR -> {
+                    if (settings.persistentPrayerBarEnabled) {
+                        OngoingPrayerNotificationHelper.update(context)
+                    }
+                }
+
+                ACTION_STATUS_BAR_TICK -> {
+                    OngoingPrayerNotificationHelper.update(context)
+                }
             }
 
             // Update Home Screen Widget & Persistent Prayer Bar when prayer/kerahat/silent/date/time changes
@@ -471,6 +481,8 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         const val ACTION_RESTORE_SOUND = "com.namazvakti.app.ACTION_RESTORE_SOUND"
         const val ACTION_MANUAL_RESTORE_SOUND = "com.namazvakti.app.ACTION_MANUAL_RESTORE_SOUND"
         const val ACTION_RESCHEDULE_DAILY = "com.namazvakti.app.ACTION_RESCHEDULE_DAILY"
+        const val ACTION_RESTORE_PRAYER_BAR = "com.namazvakti.app.ACTION_RESTORE_PRAYER_BAR"
+        const val ACTION_STATUS_BAR_TICK = "com.namazvakti.app.ACTION_STATUS_BAR_TICK"
 
         const val EXTRA_PRAYER_TYPE = "prayer_type"
         const val EXTRA_KERAHAT_TYPE = "kerahat_type"
