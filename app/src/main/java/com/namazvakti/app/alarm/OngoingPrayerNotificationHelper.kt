@@ -217,17 +217,27 @@ object OngoingPrayerNotificationHelper {
             isDarkRichCard -> Color.parseColor("#F6DF9E")
             else -> ContextCompat.getColor(appCtx, R.color.notif_bar_accent)
         }
-        val progressBitmap = StatusBarCountdownIcon.createSegmentedProgressBitmap(
+        val progressBitmapExpanded = StatusBarCountdownIcon.createSegmentedProgressBitmap(
             remainingMinutes = displayMinCeil,
             fallbackFraction = progressFraction,
-            stageColor = stageColor
+            stageColor = stageColor,
+            compact = false
+        )
+        val progressBitmapCollapsed = StatusBarCountdownIcon.createSegmentedProgressBitmap(
+            remainingMinutes = displayMinCeil,
+            fallbackFraction = progressFraction,
+            stageColor = stageColor,
+            compact = true
         )
 
         fun populate(rv: RemoteViews, isExpanded: Boolean) {
             rv.setInt(R.id.nb_root, "setBackgroundResource", cardBgRes)
             rv.setViewVisibility(R.id.nb_crescent_badge, View.VISIBLE)
             rv.setImageViewBitmap(R.id.nb_crescent_badge, badgeBitmap)
-            rv.setImageViewBitmap(R.id.nb_progress_bar, progressBitmap)
+            rv.setImageViewBitmap(
+                R.id.nb_progress_bar,
+                if (isExpanded) progressBitmapExpanded else progressBitmapCollapsed
+            )
 
             rv.setTextViewText(R.id.nb_left_info, displayDay.hijriDateText)
             rv.setTextColor(R.id.nb_left_info, if (isExpanded) primaryColor else secondaryColor)
@@ -316,7 +326,7 @@ object OngoingPrayerNotificationHelper {
             .setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(openPi)
             .setDeleteIntent(deleteRestorePi)
 

@@ -198,19 +198,20 @@ object StatusBarCountdownIcon {
     fun createSegmentedProgressBitmap(
         remainingMinutes: Int,
         fallbackFraction: Float,
-        stageColor: Int
+        stageColor: Int,
+        compact: Boolean = false
     ): Bitmap {
         val w = 420
-        val h = 30
+        val h = if (compact) 26 else 40
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
-        val padX = 15f
+        val padX = if (compact) 13f else 20f
         val barW = w - padX * 2f
-        val barH = 9f
+        val barH = if (compact) 8.5f else 12.5f
         val barTop = (h - barH) / 2f
         val barBottom = barTop + barH
-        val gap = 6f
+        val gap = if (compact) 5.5f else 7f
         val segRadius = barH / 2f
 
         // 4 segments proportional to 30 / 15 / 10 / 5 (total 60)
@@ -238,7 +239,7 @@ object StatusBarCountdownIcon {
         }
         val cx = padX + barW * progress
         val cy = h / 2f
-        val dotR = 12.5f
+        val dotR = if (compact) 11f else 17f
 
         val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = stageColor
@@ -247,12 +248,12 @@ object StatusBarCountdownIcon {
         val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.STROKE
-            strokeWidth = 2.5f
+            strokeWidth = if (compact) 2.2f else 3f
         }
         canvas.drawCircle(cx, cy, dotR, dotPaint)
         canvas.drawCircle(cx, cy, dotR - 1f, ringPaint)
 
-        val moonSize = 15f
+        val moonSize = if (compact) 13.5f else 21f
         canvas.save()
         canvas.translate(cx - moonSize / 2f, cy - moonSize / 2f)
         val moonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -14,7 +14,8 @@ object NotificationChannels {
     const val CHANNEL_WARNINGS = "prayer_warnings_v3"
     const val CHANNEL_ADHAN = "adhan_playback"
     const val CHANNEL_AUTO_SILENT = "auto_silent_status"
-    const val CHANNEL_ONGOING_TIMES = "ongoing_prayer_bar"
+    private const val LEGACY_CHANNEL_ONGOING_V1 = "ongoing_prayer_bar"
+    const val CHANNEL_ONGOING_TIMES = "ongoing_prayer_bar_v2"
     const val CHANNEL_LIVE_UPDATES = "live_prayer_updates"
 
     /**
@@ -30,6 +31,7 @@ object NotificationChannels {
         // Delete older channels so upgraded installs immediately pick up stable sound URI + vibration
         runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_WARNINGS_V1) }
         runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_WARNINGS_V2) }
+        runCatching { nm.deleteNotificationChannel(LEGACY_CHANNEL_ONGOING_V1) }
 
         val warningSound = warningSoundUri(context)
         val warningAttrs = AudioAttributes.Builder()
@@ -77,7 +79,7 @@ object NotificationChannels {
         val ongoingBar = NotificationChannel(
             CHANNEL_ONGOING_TIMES,
             "Bildirim Çubuğu Vakit Kartı",
-            NotificationManager.IMPORTANCE_LOW
+            NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
             description = "Bildirim ekranında canlı geri sayım, Hicri tarih ve günün namaz vakitleri"
             setSound(null, null)

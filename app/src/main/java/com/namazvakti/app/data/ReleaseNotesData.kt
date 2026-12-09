@@ -17,6 +17,16 @@ object ReleaseNotesData {
 
     val entries: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
+            version = "v1.2.2",
+            date = "10.12.2026",
+            title = "Daha Büyük ve Okunaklı Bildirim Kartı",
+            changes = listOf(
+                "Bildirim vakit kartı belirgin biçimde büyütüldü: canlı geri sayım 22sp, Hicri tarih 15sp, renkli hilal rozeti 40dp ve 4 bölmeli ilerleme çubuğu 24dp yüksekliğe çıkarıldı.",
+                "7 vakit saati tek dar satırda sıkışmak yerine 2 ferah satıra (İmsak-Sabah-Güneş-Öğle ve İkindi-Akşam-Yatsı) bölünerek vakit saatleri %50 daha büyük (15.5sp) ve rahat okunur hale getirildi.",
+                "Vakit kartı kanalı sessiz üst önceliğe taşındı; böylece bildirim perdesinde varsayılan olarak en üstte ve tam açık büyük boyutta görünür."
+            )
+        ),
+        ReleaseNoteEntry(
             version = "v1.2.1",
             date = "10.12.2026",
             title = "Tek Bildirim Düzeltmesi ve 4 Renk Segmentli Vakit Kartı",
