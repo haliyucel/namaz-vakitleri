@@ -19,6 +19,9 @@ import com.namazvakti.app.model.PrayerType
 import com.namazvakti.app.service.AdhanPlaybackService
 import com.namazvakti.app.widget.PrayerTimelineWidgetProvider
 import com.namazvakti.app.widget.PrayerWidgetProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
@@ -47,6 +50,23 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     NotificationChannels.createAll(context)
                     AutoSilentManager.handleBootRecovery(context, settings.restoreAlwaysLoud)
                     PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
+                    AutoLocationManager.syncPassiveListener(context)
+                    if (action == Intent.ACTION_TIMEZONE_CHANGED && settings.autoLocationUpdateEnabled) {
+                        val appCtx = context.applicationContext
+                        val pending = goAsync()
+                        CoroutineScope(Dispatchers.IO).launch {
+                            try {
+                                AutoLocationManager.checkAndUpdateIfMoved(
+                                    context = appCtx,
+                                    allowNetworkFallback = true,
+                                    ignoreCooldown = true,
+                                    postNotification = true
+                                )
+                            } finally {
+                                runCatching { pending.finish() }
+                            }
+                        }
+                    }
                 }
 
                 ACTION_WARN_15 -> {

@@ -57,6 +57,9 @@ data class AppSettings(
     val liveUpdateChipEnabled: Boolean = false,
     val floatingBadgeEnabled: Boolean = false,
     val floatingBadgeOnlyLast60Min: Boolean = false,
+    val autoLocationUpdateEnabled: Boolean = true,
+    val autoLocationThresholdKm: Int = DEFAULT_AUTO_LOCATION_THRESHOLD_KM,
+    val backgroundAutoLocationEnabled: Boolean = false,
     val sabahAdhanMode: SabahAdhanMode = SabahAdhanMode.DIYANET_BEFORE_SUNRISE,
     val sabahAdhanDelayMinutes: Int = DEFAULT_SABAH_ADHAN_DELAY_MINUTES,
     val alertEnabledPrayers: Set<PrayerType> = PrayerType.entries.toSet(),
@@ -168,6 +171,9 @@ data class AppSettings(
         const val MAX_SABAH_ADHAN_DELAY_MINUTES = 90
         const val DEFAULT_SABAH_ADHAN_DELAY_MINUTES = 30
         const val DIYANET_SABAH_BEFORE_SUNRISE_MINUTES = 60
+        const val DEFAULT_AUTO_LOCATION_THRESHOLD_KM = 25
+        const val MIN_AUTO_LOCATION_THRESHOLD_KM = 10
+        const val MAX_AUTO_LOCATION_THRESHOLD_KM = 150
 
         val DEFAULT_SILENT_DURATIONS: Map<PrayerType, Int> = mapOf(
             PrayerType.IMSAK to 20,

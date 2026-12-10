@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -109,6 +110,8 @@ fun SettingsScreen(
     hasFullScreenPermission: Boolean,
     hasOverlayPermission: Boolean,
     hasPromotedNotifPermission: Boolean,
+    hasLocationPermission: Boolean,
+    hasBackgroundLocationPermission: Boolean,
     activeColorPreviewMinutes: Int?,
     currentlyPlayingAdhan: PrayerType?,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
@@ -118,6 +121,8 @@ fun SettingsScreen(
     onOpenFullScreenSettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
     onOpenPromotedNotifSettings: () -> Unit,
+    onRequestLocationPermission: () -> Unit,
+    onRequestBackgroundLocationPermission: () -> Unit,
     onPreviewColorStage: (Int?) -> Unit,
     onTestWarningNotification: () -> Unit,
     onTestKerahatNotification: () -> Unit,
@@ -818,6 +823,126 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4.5 Hybrid Ultra-Low-Battery Automatic Location Updater
+        item {
+            SettingsSectionCard(
+                icon = Icons.Rounded.MyLocation,
+                title = "Otomatik Konum Güncelleme"
+            ) {
+                SwitchRow(
+                    title = "Şehir değişince konumu otomatik güncelle",
+                    subtitle = "Uygulama açılınca ve saat dilimi değişince GPS açmadan son konuma bakar (~%0 pil)",
+                    checked = settings.autoLocationUpdateEnabled,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings { it.copy(autoLocationUpdateEnabled = enabled) }
+                        if (enabled && !hasLocationPermission) {
+                            onRequestLocationPermission()
+                        }
+                    }
+                )
+                if (settings.autoLocationUpdateEnabled) {
+                    if (!hasLocationPermission) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.WarningAmber,
+                                    contentDescription = null,
+                                    tint = AmberWarn,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Şehir değişimini algılamak için konum izni verin",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            FilledTonalButton(onClick = onRequestLocationPermission) {
+                                Text("İzin Ver")
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Otomatik güncelleme mesafe eşiği (${settings.autoLocationThresholdKm} km):",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(15, 25, 50, 100).forEach { km ->
+                            FilterChip(
+                                selected = settings.autoLocationThresholdKm == km,
+                                onClick = {
+                                    onUpdateSettings { it.copy(autoLocationThresholdKm = km) }
+                                },
+                                label = { Text(if (km == 25) "25 km (Önerilen)" else "$km km") }
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    SwitchRow(
+                        title = "Uygulama kapalıyken de arka planda güncelle",
+                        subtitle = "Pasif konum dinler (GPS uyandırmaz, günde <%0,1 pil). 'Her zaman izin ver' gerekir.",
+                        checked = settings.backgroundAutoLocationEnabled,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings { it.copy(backgroundAutoLocationEnabled = enabled) }
+                            if (enabled && !hasBackgroundLocationPermission) {
+                                onRequestBackgroundLocationPermission()
+                            }
+                        }
+                    )
+                    if (settings.backgroundAutoLocationEnabled) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = if (hasBackgroundLocationPermission) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                                    contentDescription = null,
+                                    tint = if (hasBackgroundLocationPermission) MaterialTheme.colorScheme.primary else AmberWarn,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (hasBackgroundLocationPermission)
+                                        "Arka plan pasif konum dinleyicisi aktif (GPS açmadan çalışır)"
+                                    else
+                                        "Arka planda şehir değişimi için 'Her zaman izin ver' seçeneğini açın",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            if (!hasBackgroundLocationPermission) {
+                                FilledTonalButton(onClick = onRequestBackgroundLocationPermission) {
+                                    Text("İzin Aç")
+                                }
+                            }
                         }
                     }
                 }

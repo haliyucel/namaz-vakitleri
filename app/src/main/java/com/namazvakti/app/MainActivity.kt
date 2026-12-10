@@ -48,6 +48,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.namazvakti.app.alarm.AutoLocationManager
 import com.namazvakti.app.alarm.AutoSilentManager
 import com.namazvakti.app.alarm.CountdownNotificationHelper
 import com.namazvakti.app.alarm.LiveUpdateNowBarHelper
@@ -122,6 +123,8 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
     var activeColorPreviewMinutes by remember { mutableStateOf<Int?>(null) }
     var hasOverlayPerm by remember { mutableStateOf(FloatingCountdownOverlayService.canDrawOverlays(activity)) }
     var hasPromotedPerm by remember { mutableStateOf(LiveUpdateNowBarHelper.canPostPromoted(activity)) }
+    var hasLocationPerm by remember { mutableStateOf(AutoLocationManager.hasForegroundPermission(activity)) }
+    var hasBackgroundLocationPerm by remember { mutableStateOf(AutoLocationManager.hasBackgroundPermission(activity)) }
 
     fun installDownloadedApk(apkPath: String) {
         val file = File(apkPath)
@@ -188,13 +191,33 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                 permissions = readPermissions()
                 hasOverlayPerm = FloatingCountdownOverlayService.canDrawOverlays(activity)
                 hasPromotedPerm = LiveUpdateNowBarHelper.canPostPromoted(activity)
+                hasLocationPerm = AutoLocationManager.hasForegroundPermission(activity)
+                hasBackgroundLocationPerm = AutoLocationManager.hasBackgroundPermission(activity)
                 AutoSilentManager.syncState(activity)
+                AutoLocationManager.syncPassiveListener(activity)
                 OngoingPrayerNotificationHelper.update(activity, activeColorPreviewMinutes)
                 FloatingCountdownOverlayService.sync(
                     activity,
                     enabled = app.settingsRepository.current().floatingBadgeEnabled,
                     previewMinutesOverride = activeColorPreviewMinutes
                 )
+                if (app.settingsRepository.current().autoLocationUpdateEnabled && hasLocationPerm) {
+                    scope.launch {
+                        val moved = AutoLocationManager.checkAndUpdateIfMoved(
+                            context = activity,
+                            allowNetworkFallback = true,
+                            ignoreCooldown = false,
+                            postNotification = false
+                        )
+                        if (moved.updated) {
+                            Toast.makeText(
+                                activity,
+                                "Konum güncellendi: ${moved.oldTitle} → ${moved.newTitle} (${moved.distanceKm} km)",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
                 val apkPath = updateState.downloadedApkPath
                 if (updateState.awaitingInstallPermission &&
                     !apkPath.isNullOrBlank() &&
@@ -287,6 +310,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
         PrayerWidgetProvider.updateAll(activity)
         PrayerTimelineWidgetProvider.updateAll(activity)
         OngoingPrayerNotificationHelper.update(activity, activeColorPreviewMinutes)
+        AutoLocationManager.syncPassiveListener(activity)
         FloatingCountdownOverlayService.sync(
             activity,
             enabled = next.floatingBadgeEnabled,
@@ -299,6 +323,72 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
         ActivityResultContracts.RequestPermission()
     ) {
         permissions = readPermissions()
+    }
+
+    val autoLocationBgPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasLocationPerm = AutoLocationManager.hasForegroundPermission(activity)
+        hasBackgroundLocationPerm = AutoLocationManager.hasBackgroundPermission(activity)
+        AutoLocationManager.syncPassiveListener(activity)
+        if (granted) {
+            Toast.makeText(
+                activity,
+                "Arka plan otomatik konum izni aktif edildi.",
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            runCatching {
+                activity.startActivity(AutoLocationManager.createAppSettingsIntent(activity))
+            }
+        }
+    }
+
+    val autoLocationFgPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        hasLocationPerm = AutoLocationManager.hasForegroundPermission(activity)
+        hasBackgroundLocationPerm = AutoLocationManager.hasBackgroundPermission(activity)
+        AutoLocationManager.syncPassiveListener(activity)
+        if (hasLocationPerm) {
+            scope.launch {
+                val moved = AutoLocationManager.checkAndUpdateIfMoved(
+                    context = activity,
+                    allowNetworkFallback = true,
+                    ignoreCooldown = true,
+                    postNotification = false
+                )
+                if (moved.updated) {
+                    Toast.makeText(
+                        activity,
+                        "Konum güncellendi: ${moved.oldTitle} → ${moved.newTitle} (${moved.distanceKm} km)",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    fun requestAutoLocationForegroundPermission() {
+        autoLocationFgPermissionLauncher.launch(
+            arrayOf(
+                Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            )
+        )
+    }
+
+    fun requestAutoLocationBackgroundPermission() {
+        if (!AutoLocationManager.hasForegroundPermission(activity)) {
+            requestAutoLocationForegroundPermission()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            autoLocationBgPermissionLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        } else {
+            hasBackgroundLocationPerm = true
+            AutoLocationManager.syncPassiveListener(activity)
+        }
     }
 
     fun runGpsDetection() {
@@ -535,6 +625,8 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                     hasFullScreenPermission = permissions.hasFullScreenIntent,
                     hasOverlayPermission = hasOverlayPerm,
                     hasPromotedNotifPermission = hasPromotedPerm,
+                    hasLocationPermission = hasLocationPerm,
+                    hasBackgroundLocationPermission = hasBackgroundLocationPerm,
                     activeColorPreviewMinutes = activeColorPreviewMinutes,
                     currentlyPlayingAdhan = playingAdhan,
                     onUpdateSettings = { updateAndReschedule(it) },
@@ -554,6 +646,8 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                             activity.startActivity(LiveUpdateNowBarHelper.createPromotionSettingsIntent(activity))
                         }
                     },
+                    onRequestLocationPermission = { requestAutoLocationForegroundPermission() },
+                    onRequestBackgroundLocationPermission = { requestAutoLocationBackgroundPermission() },
                     onPreviewColorStage = { previewMin ->
                         activeColorPreviewMinutes = previewMin
                         OngoingPrayerNotificationHelper.update(activity, previewMin)

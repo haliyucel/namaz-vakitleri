@@ -205,6 +205,73 @@ class LocationRepository(private val context: Context) {
         Result.success(loc.latitude to loc.longitude)
     }
 
+    /**
+     * Ultra-low-power coordinate lookup for automatic city change detection:
+     * 1. Prefers Android's already-cached lastKnownLocation (0% battery, zero radio wakeup).
+     * 2. Optionally falls back to a single cell/Wi-Fi NETWORK/FUSED fix (never wakes GPS satellites).
+     */
+    @SuppressLint("MissingPermission")
+    suspend fun acquireLowPowerCoordinates(allowNetworkFallback: Boolean): Location? = withContext(Dispatchers.IO) {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return@withContext null
+        val allProviders = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+            add(LocationManager.NETWORK_PROVIDER)
+            add(LocationManager.PASSIVE_PROVIDER)
+            add(LocationManager.GPS_PROVIDER)
+        }
+        val nowMs = System.currentTimeMillis()
+        val cached = allProviders.mapNotNull { provider ->
+            runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+        }.filter { loc ->
+            val ageMs = nowMs - loc.time
+            ageMs in 0L..(6L * 60L * 60L * 1000L) && loc.accuracy <= 12_000f
+        }.maxByOrNull { it.time }
+
+        if (cached != null && (nowMs - cached.time) <= 45L * 60L * 1000L && cached.accuracy <= 5_000f) {
+            return@withContext cached
+        }
+
+        if (allowNetworkFallback) {
+            val lowPowerProviders = buildList {
+                add(LocationManager.NETWORK_PROVIDER)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    add(LocationManager.FUSED_PROVIDER)
+                }
+            }.filter { provider ->
+                runCatching { lm.isProviderEnabled(provider) }.getOrDefault(false)
+            }
+            for (provider in lowPowerProviders) {
+                val fresh = withTimeoutOrNull(3_000L) {
+                    requestSingleFix(lm, provider)
+                }
+                if (fresh != null && fresh.accuracy <= 12_000f) {
+                    return@withContext fresh
+                }
+            }
+        }
+        cached
+    }
+
+    /**
+     * Resolves latitude/longitude into a full LocationInfo (instant offline match inside Turkey,
+     * reverse geocoding worldwide).
+     */
+    suspend fun resolveCoordinatesToLocation(lat: Double, lon: Double): LocationInfo = withContext(Dispatchers.IO) {
+        val deviceTz = ZoneId.systemDefault().id
+        val nearestTr = findNearestTurkeyDistrict(lat, lon)
+        if (nearestTr != null && nearestTr.second <= 55.0) {
+            return@withContext nearestTr.first.copy(
+                latitude = lat,
+                longitude = lon,
+                isGpsDetected = true
+            )
+        }
+        reverseGeocodeWorldwide(lat, lon, deviceTz)
+    }
+
+    fun distanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double =
+        haversineKm(lat1, lon1, lat2, lon2)
+
     @SuppressLint("MissingPermission")
     private suspend fun acquireBestLocation(lm: LocationManager): Location? {
         // Order providers for fast indoor + outdoor lock: FUSED (Android 12+) -> NETWORK -> GPS

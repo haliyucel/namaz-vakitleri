@@ -17,6 +17,16 @@ object ReleaseNotesData {
 
     val entries: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
+            version = "v1.2.3",
+            date = "10.12.2026",
+            title = "Pil Dostu Otomatik Konum Güncelleme (Hibrit Mod)",
+            changes = listOf(
+                "Varsayılan Mod 1 (~%0 pil, ek izin yok): Uygulama açıldığında ve cihazın saat dilimi değiştiğinde GPS uydusu açmadan önbellek/baz istasyonu konumuna bakar; seçilen mesafe eşiğinden (varsayılan 25 km) fazla uzaklaşıldıysa şehri, vakitleri, bildirim kartını ve alarmları otomatik günceller.",
+                "İsteğe Bağlı Mod 2 (<%0,1 pil/gün): Ayarlar'dan 'Uygulama kapalıyken de arka planda güncelle' açılıp 'Her zaman izin ver' onayı verilirse, Android'in sıfır-GPS pasif konum dinleyicisiyle uygulamayı hiç açmadan şehir değiştirdiğinizde konumu otomatik yeniler.",
+                "Ayarlar'da 15 km / 25 km (Önerilen) / 50 km / 100 km mesafe eşiği seçimi eklendi."
+            )
+        ),
+        ReleaseNoteEntry(
             version = "v1.2.2",
             date = "10.12.2026",
             title = "Daha Büyük ve Okunaklı Bildirim Kartı",

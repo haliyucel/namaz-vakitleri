@@ -111,6 +111,15 @@ class SettingsRepository(context: Context) {
             liveUpdateChipEnabled = prefs.getBoolean(KEY_LIVE_UPDATE_CHIP, false),
             floatingBadgeEnabled = prefs.getBoolean(KEY_FLOATING_BADGE_ENABLED, false),
             floatingBadgeOnlyLast60Min = prefs.getBoolean(KEY_FLOATING_BADGE_ONLY_60, false),
+            autoLocationUpdateEnabled = prefs.getBoolean(KEY_AUTO_LOCATION_ENABLED, true),
+            autoLocationThresholdKm = prefs.getInt(
+                KEY_AUTO_LOCATION_THRESHOLD_KM,
+                AppSettings.DEFAULT_AUTO_LOCATION_THRESHOLD_KM
+            ).coerceIn(
+                AppSettings.MIN_AUTO_LOCATION_THRESHOLD_KM,
+                AppSettings.MAX_AUTO_LOCATION_THRESHOLD_KM
+            ),
+            backgroundAutoLocationEnabled = prefs.getBoolean(KEY_BG_AUTO_LOCATION_ENABLED, false),
             sabahAdhanMode = sabahMode,
             sabahAdhanDelayMinutes = sabahDelay,
             alertEnabledPrayers = warn15Prayers + warn5Prayers,
@@ -154,6 +163,15 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_LIVE_UPDATE_CHIP, s.liveUpdateChipEnabled)
             .putBoolean(KEY_FLOATING_BADGE_ENABLED, s.floatingBadgeEnabled)
             .putBoolean(KEY_FLOATING_BADGE_ONLY_60, s.floatingBadgeOnlyLast60Min)
+            .putBoolean(KEY_AUTO_LOCATION_ENABLED, s.autoLocationUpdateEnabled)
+            .putInt(
+                KEY_AUTO_LOCATION_THRESHOLD_KM,
+                s.autoLocationThresholdKm.coerceIn(
+                    AppSettings.MIN_AUTO_LOCATION_THRESHOLD_KM,
+                    AppSettings.MAX_AUTO_LOCATION_THRESHOLD_KM
+                )
+            )
+            .putBoolean(KEY_BG_AUTO_LOCATION_ENABLED, s.backgroundAutoLocationEnabled)
             .putString(KEY_SABAH_ADHAN_MODE, s.sabahAdhanMode.name)
             .putInt(
                 KEY_SABAH_ADHAN_DELAY,
@@ -217,6 +235,9 @@ class SettingsRepository(context: Context) {
         private const val KEY_LIVE_UPDATE_CHIP = "live_update_chip"
         private const val KEY_FLOATING_BADGE_ENABLED = "floating_badge_enabled"
         private const val KEY_FLOATING_BADGE_ONLY_60 = "floating_badge_only_60"
+        private const val KEY_AUTO_LOCATION_ENABLED = "auto_location_enabled"
+        private const val KEY_AUTO_LOCATION_THRESHOLD_KM = "auto_location_threshold_km"
+        private const val KEY_BG_AUTO_LOCATION_ENABLED = "bg_auto_location_enabled"
         private const val KEY_SABAH_ADHAN_MODE = "sabah_adhan_mode"
         private const val KEY_SABAH_ADHAN_DELAY = "sabah_adhan_delay_min"
         private const val KEY_ALERT_PRAYERS = "alert_prayers"
