@@ -1,6 +1,11 @@
 package com.namazvakti.app
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import com.namazvakti.app.alarm.AutoLocationManager
 import com.namazvakti.app.alarm.AutoSilentManager
 import com.namazvakti.app.alarm.NotificationChannels
@@ -46,5 +51,31 @@ class NamazApp : Application() {
         PrayerTimelineWidgetProvider.updateAll(this)
         OngoingPrayerNotificationHelper.update(this)
         AutoLocationManager.syncPassiveListener(this)
+        registerLiveRefreshReceiver()
+    }
+
+    /**
+     * Self-heals the crescent minute even if OEM battery savers / Doze delay the per-minute alarm:
+     * refreshes instantly on screen-on / unlock, and every minute while the screen is on (TIME_TICK,
+     * delivered only while the screen is on, so zero cost when the phone is idle).
+     */
+    private fun registerLiveRefreshReceiver() {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (!settingsRepository.current().persistentPrayerBarEnabled) return
+                runCatching {
+                    OngoingPrayerNotificationHelper.update(context)
+                    PrayerTimelineWidgetProvider.updateAll(context)
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_TIME_TICK)
+        }
+        runCatching {
+            ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
     }
 }

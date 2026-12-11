@@ -30,7 +30,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.math.abs
-import kotlin.math.ceil
 
 /**
  * Compact, draggable full-color floating crescent countdown pill near the top edge of the screen.
@@ -218,9 +217,9 @@ class FloatingCountdownOverlayService : Service() {
         val nextZdt = events.firstOrNull { it.isAfter(nowZdt) } ?: tomorrow.zonedDateTime(PrayerType.IMSAK)
         val activeKerahat = if (previewMinutesOverride == null) KerahatCalculator.findActiveWindow(today, nowZdt) else null
         val targetZdt = activeKerahat?.endZdt ?: nextZdt
-        val realRemMin = ceil(Duration.between(nowZdt, targetZdt).toMillis().coerceAtLeast(1_000L) / 60_000.0)
-            .toInt()
-            .coerceAtLeast(1)
+        val realRemMin = StatusBarCountdownIcon.displayMinutes(
+            Duration.between(nowZdt, targetZdt).toMillis()
+        )
 
         val remMin = previewMinutesOverride ?: realRemMin
         val hideBecauseOver60 = previewMinutesOverride == null &&

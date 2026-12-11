@@ -112,15 +112,20 @@ class CountdownTimingTest {
         assertEquals(StatusBarCountdownIcon.COLOR_RED, StatusBarCountdownIcon.stageColor(1))
 
         val target = 1_800_000_000_000L
-        // 90 minutes left -> 1 single wakeup scheduled right at T-60m
+        // 90 minutes left -> 1 single wakeup scheduled when the countdown reads 60:59
         val (min90, tick90) = StatusBarCountdownIcon.computeMinuteAndNextTick(target - 90L * 60_000L, target)
         assertEquals(90, min90)
-        assertEquals(target - 60L * 60_000L + 500L, tick90)
+        assertEquals(target - 61L * 60_000L + 500L, tick90)
 
-        // 59m 59.5s left -> displays 60, next tick right at T-59m
-        val (min60, tick60) = StatusBarCountdownIcon.computeMinuteAndNextTick(target - 60L * 60_000L + 500L, target)
-        assertEquals(60, min60)
-        assertEquals(target - 59L * 60_000L + 500L, tick60)
+        // 59m 59.5s left -> displays 59 (same as live 59:59), next tick at 58:59
+        val (min59, tick59) = StatusBarCountdownIcon.computeMinuteAndNextTick(target - 60L * 60_000L + 500L, target)
+        assertEquals(59, min59)
+        assertEquals(target - 59L * 60_000L + 500L, tick59)
+
+        // Live countdown 31:29 -> crescent must also show 31 (not 32)
+        val (min31, tick31) = StatusBarCountdownIcon.computeMinuteAndNextTick(target - (31L * 60_000L + 29_000L), target)
+        assertEquals(31, min31)
+        assertEquals(target - 31L * 60_000L + 500L, tick31)
 
         // 45s left -> displays 1, no further tick (prayer arrival handles 00:00)
         val (min1, tick1) = StatusBarCountdownIcon.computeMinuteAndNextTick(target - 45_000L, target)

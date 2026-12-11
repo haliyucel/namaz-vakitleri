@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
-import kotlin.math.ceil
 
 /**
  * Generates dynamic status-bar crescent countdown icons (60 -> 1 min),
@@ -53,22 +52,29 @@ object StatusBarCountdownIcon {
     }
 
     /**
-     * Computes remaining whole ceiling minutes (e.g. 59m 01s -> 60, 0m 40s -> 1)
+     * Remaining minutes exactly as the live MM:SS countdown shows them
+     * (31:29 -> 31, 0:40 -> 1), so the crescent number never differs from the chronometer.
+     */
+    fun displayMinutes(remainingMs: Long): Int =
+        (remainingMs.coerceAtLeast(0L) / 60_000L).toInt().coerceAtLeast(1)
+
+    /**
+     * Computes the displayed remaining minutes (matching the MM part of the live countdown)
      * and the exact epoch timestamp for the next status-bar update tick.
      */
     fun computeMinuteAndNextTick(nowMillis: Long, targetMillis: Long): Pair<Int, Long?> {
         val remMs = targetMillis - nowMillis
         if (remMs <= 1_000L) return 0 to null
-        val remMinCeil = ceil(remMs / 60_000.0).toInt().coerceAtLeast(1)
-        val nextTick = if (remMinCeil > MAX_COUNTDOWN_MINUTES) {
-            targetMillis - MAX_COUNTDOWN_MINUTES * 60_000L + 500L
-        } else if (remMinCeil > 1) {
-            targetMillis - (remMinCeil - 1L) * 60_000L + 500L
-        } else {
-            null
+        val wholeMin = remMs / 60_000L
+        val display = wholeMin.toInt().coerceAtLeast(1)
+        val nextTick = when {
+            // Enter the 60-minute window exactly when the countdown reads 60:59
+            wholeMin > MAX_COUNTDOWN_MINUTES -> targetMillis - (MAX_COUNTDOWN_MINUTES + 1L) * 60_000L + 500L
+            // Next minute drop (e.g. 31:00 -> 30:59)
+            wholeMin >= 2 -> targetMillis - wholeMin * 60_000L + 500L
+            else -> null
         }
-        val safeTick = nextTick?.takeIf { it > nowMillis + 1_000L }
-        return remMinCeil to safeTick
+        return display to nextTick?.coerceAtLeast(nowMillis + 1_000L)
     }
 
     /**

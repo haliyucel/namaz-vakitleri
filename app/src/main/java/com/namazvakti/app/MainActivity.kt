@@ -93,6 +93,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun isIgnoringBatteryOptimizations(context: android.content.Context): Boolean {
+    val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+        ?: return true
+    return runCatching { pm.isIgnoringBatteryOptimizations(context.packageName) }.getOrDefault(true)
+}
+
+@android.annotation.SuppressLint("BatteryLife")
+private fun requestBatteryExemption(activity: ComponentActivity) {
+    val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+        data = Uri.parse("package:${activity.packageName}")
+    }
+    val opened = runCatching { activity.startActivity(direct) }.isSuccess
+    if (!opened) {
+        runCatching {
+            activity.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", activity.packageName, null)
+                }
+            )
+        }
+    }
+}
+
 private enum class AppTab(val label: String) {
     TIMES("Vakitler"),
     LOCATION("Konum"),
@@ -124,6 +147,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
     var hasOverlayPerm by remember { mutableStateOf(FloatingCountdownOverlayService.canDrawOverlays(activity)) }
     var hasPromotedPerm by remember { mutableStateOf(LiveUpdateNowBarHelper.canPostPromoted(activity)) }
     var hasLocationPerm by remember { mutableStateOf(AutoLocationManager.hasForegroundPermission(activity)) }
+    var hasBatteryExemption by remember { mutableStateOf(isIgnoringBatteryOptimizations(activity)) }
     var hasBackgroundLocationPerm by remember { mutableStateOf(AutoLocationManager.hasBackgroundPermission(activity)) }
 
     fun installDownloadedApk(apkPath: String) {
@@ -192,6 +216,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                 hasOverlayPerm = FloatingCountdownOverlayService.canDrawOverlays(activity)
                 hasPromotedPerm = LiveUpdateNowBarHelper.canPostPromoted(activity)
                 hasLocationPerm = AutoLocationManager.hasForegroundPermission(activity)
+                hasBatteryExemption = isIgnoringBatteryOptimizations(activity)
                 hasBackgroundLocationPerm = AutoLocationManager.hasBackgroundPermission(activity)
                 AutoSilentManager.syncState(activity)
                 AutoLocationManager.syncPassiveListener(activity)
@@ -627,6 +652,8 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                     hasPromotedNotifPermission = hasPromotedPerm,
                     hasLocationPermission = hasLocationPerm,
                     hasBackgroundLocationPermission = hasBackgroundLocationPerm,
+                    hasBatteryExemption = hasBatteryExemption,
+                    onRequestBatteryExemption = { requestBatteryExemption(activity) },
                     activeColorPreviewMinutes = activeColorPreviewMinutes,
                     currentlyPlayingAdhan = playingAdhan,
                     onUpdateSettings = { updateAndReschedule(it) },

@@ -112,6 +112,8 @@ fun SettingsScreen(
     hasPromotedNotifPermission: Boolean,
     hasLocationPermission: Boolean,
     hasBackgroundLocationPermission: Boolean,
+    hasBatteryExemption: Boolean,
+    onRequestBatteryExemption: () -> Unit,
     activeColorPreviewMinutes: Int?,
     currentlyPlayingAdhan: PrayerType?,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
@@ -1035,6 +1037,36 @@ fun SettingsScreen(
                 }
 
                 // 5.3 Floating Real-Color Crescent Countdown Pill
+                if (settings.persistentPrayerBarEnabled && !hasBatteryExemption) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WarningAmber,
+                                contentDescription = null,
+                                tint = AmberWarn,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Pil kısıtlaması açık: ekran kapalıyken hilaldeki dakika gecikebilir. Kısıtlamayı kaldırın.",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        FilledTonalButton(onClick = onRequestBatteryExemption) {
+                            Text("Kaldır")
+                        }
+                    }
+                }
+
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 SwitchRow(
                     title = "Ekran üstü gerçek renkli yüzen hilal rozeti",

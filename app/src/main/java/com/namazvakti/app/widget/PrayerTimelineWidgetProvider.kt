@@ -20,7 +20,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import kotlin.math.ceil
 
 /**
  * Slim 4x1 Lock-Screen / Home-Screen Timeline Capsule Widget (Pillars-inspired):
@@ -106,7 +105,7 @@ class PrayerTimelineWidgetProvider : AppWidgetProvider() {
             val activeKerahat = KerahatCalculator.findActiveWindow(today, nowZdt)
             val targetZdt = activeKerahat?.endZdt ?: nextZdt
             val remainingMs = Duration.between(nowZdt, targetZdt).toMillis().coerceAtLeast(1_000L)
-            val remMinCeil = ceil(remainingMs / 60_000.0).toInt().coerceAtLeast(1)
+            val remMinCeil = StatusBarCountdownIcon.displayMinutes(remainingMs)
 
             val progressFraction = if (remMinCeil <= 60) {
                 ((60f - remMinCeil.toFloat()) / 60f).coerceIn(0.05f, 1f)

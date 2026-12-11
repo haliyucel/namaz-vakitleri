@@ -17,6 +17,16 @@ object ReleaseNotesData {
 
     val entries: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
+            version = "v1.2.4",
+            date = "11.12.2026",
+            title = "Hilaldeki Dakika Düzeltmesi",
+            changes = listOf(
+                "Hilal içindeki ve üst çubuktaki kalan dakika artık canlı sayaçla birebir aynı (ör. 31:29 → 31 dk); önceki yukarı yuvarlama farkı giderildi.",
+                "Pil tasarrufu / Doze yüzünden dakika alarmı geciktiğinde hilal eski dakikada (ör. 59) donup kalıyordu; artık ekran açıldığında, kilit açıldığında ve ekran açıkken her dakika anında yenilenir.",
+                "Ayarlar'a, pil kısıtlaması açıksa tek dokunuşla kaldırmak için 'Kaldır' kısayolu eklendi."
+            )
+        ),
+        ReleaseNoteEntry(
             version = "v1.2.3",
             date = "10.12.2026",
             title = "Pil Dostu Otomatik Konum Güncelleme (Hibrit Mod)",
