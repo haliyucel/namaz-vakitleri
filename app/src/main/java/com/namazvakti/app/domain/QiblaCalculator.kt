@@ -1,6 +1,7 @@
 package com.namazvakti.app.domain
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -41,7 +42,7 @@ object QiblaCalculator {
         val a = sin(dLat / 2.0).pow(2) +
             cos(Math.toRadians(latitude)) * cos(Math.toRadians(KAABA_LAT)) *
             sin(dLon / 2.0).pow(2)
-        val c = 2.0 * atan2(sqrt(a), sqrt(1.0 - a))
+        val c = 2.0 * atan2(sqrt(a.coerceIn(0.0, 1.0)), sqrt((1.0 - a).coerceAtLeast(0.0)))
         return EARTH_RADIUS_KM * c
     }
 
@@ -114,6 +115,9 @@ object QiblaCalculator {
         }
 
         val sinD = sin(d)
+        if (abs(sinD) < 1e-6) {
+            return listOf(latitude to longitude, KAABA_LAT to KAABA_LON)
+        }
         return (0..n).map { i ->
             val f = i.toDouble() / n.toDouble()
             val a = sin((1.0 - f) * d) / sinD

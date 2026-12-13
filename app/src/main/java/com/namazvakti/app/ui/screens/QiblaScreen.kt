@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.namazvakti.app.domain.QiblaCalculator
 import com.namazvakti.app.domain.SolarPosition
 import com.namazvakti.app.model.LocationInfo
@@ -96,11 +97,14 @@ fun QiblaScreen(location: LocationInfo) {
     val cardinal = remember(qiblaBearing) {
         QiblaCalculator.cardinalDirectionTr(qiblaBearing)
     }
+    val lifecycleOwner = LocalLifecycleOwner.current
     var nowMinute by remember { mutableLongStateOf(System.currentTimeMillis() / 60_000L) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            nowMinute = System.currentTimeMillis() / 60_000L
-            delay(30_000L)
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                nowMinute = System.currentTimeMillis() / 60_000L
+                delay(30_000L)
+            }
         }
     }
     val solarPos = remember(location.latitude, location.longitude, nowMinute) {
@@ -121,18 +125,19 @@ fun QiblaScreen(location: LocationInfo) {
     }
 
     var trueHeading by remember { mutableDoubleStateOf(0.0) }
+    var hasSensorReading by remember { mutableStateOf(false) }
     var sensorAccuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) }
     var hasCompassSensor by remember { mutableStateOf(true) }
-    val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(context, lifecycleOwner, magneticDeclination) {
-        val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val rotationSensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        val accelSensor = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        val magSensor = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val rotationSensor = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val accelSensor = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val magSensor = sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
 
-        if (rotationSensor == null && (accelSensor == null || magSensor == null)) {
+        if (sm == null || (rotationSensor == null && (accelSensor == null || magSensor == null))) {
             hasCompassSensor = false
+            hasSensorReading = false
             return@DisposableEffect onDispose {}
         }
 
@@ -162,6 +167,7 @@ fun QiblaScreen(location: LocationInfo) {
             }
             val filtered = (Math.toDegrees(atan2(smoothSin, smoothCos)) + 360.0) % 360.0
             trueHeading = filtered
+            hasSensorReading = true
         }
 
         val listener = object : SensorEventListener {
@@ -193,25 +199,43 @@ fun QiblaScreen(location: LocationInfo) {
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                if (sensor?.type == Sensor.TYPE_ACCELEROMETER) return
                 sensorAccuracy = accuracy
             }
         }
 
         fun registerSensors() {
             if (isRegistered) return
-            if (rotationSensor != null) {
+            val rotOk = rotationSensor != null &&
                 sm.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_UI)
+            if (rotOk) {
+                isRegistered = true
+                hasCompassSensor = true
+            } else if (accelSensor != null && magSensor != null) {
+                val accOk = sm.registerListener(listener, accelSensor, SensorManager.SENSOR_DELAY_UI)
+                val magOk = sm.registerListener(listener, magSensor, SensorManager.SENSOR_DELAY_UI)
+                if (accOk && magOk) {
+                    isRegistered = true
+                    hasCompassSensor = true
+                } else {
+                    sm.unregisterListener(listener)
+                    isRegistered = false
+                    hasCompassSensor = false
+                }
             } else {
-                sm.registerListener(listener, accelSensor, SensorManager.SENSOR_DELAY_UI)
-                sm.registerListener(listener, magSensor, SensorManager.SENSOR_DELAY_UI)
+                isRegistered = false
+                hasCompassSensor = false
             }
-            isRegistered = true
         }
 
         fun unregisterSensors() {
-            if (!isRegistered) return
-            sm.unregisterListener(listener)
-            isRegistered = false
+            if (isRegistered) {
+                sm.unregisterListener(listener)
+                isRegistered = false
+            }
+            hasGravity = false
+            hasGeo = false
+            initialized = false
         }
 
         val lifecycleObserver = LifecycleEventObserver { _, event ->
@@ -233,7 +257,7 @@ fun QiblaScreen(location: LocationInfo) {
     }
 
     val angleDiff = QiblaCalculator.signedAngleDifference(trueHeading, qiblaBearing)
-    val isAligned = hasCompassSensor && abs(angleDiff) <= 3.0
+    val isAligned = hasCompassSensor && hasSensorReading && abs(angleDiff) <= 3.0
 
     LaunchedEffect(isAligned) {
         if (isAligned) {
@@ -278,6 +302,7 @@ fun QiblaScreen(location: LocationInfo) {
                 Spacer(Modifier.width(8.dp))
                 val hint = when {
                     !hasCompassSensor -> "Bu cihazda manyetik pusula sensörü bulunamadı"
+                    !hasSensorReading -> "Pusula sensörü okunuyor..."
                     isAligned -> "Kıble Yönündesiniz!"
                     angleDiff > 0 -> "Telefonu ${angleDiff.roundToInt()}° sağa çevirin"
                     else -> "Telefonu ${abs(angleDiff).roundToInt()}° sola çevirin"
@@ -322,7 +347,7 @@ fun QiblaScreen(location: LocationInfo) {
             CompassStatCard(
                 modifier = Modifier.weight(1f),
                 title = "Mevcut Yön",
-                value = if (hasCompassSensor) "${trueHeading.roundToInt()}°" else "--"
+                value = if (hasCompassSensor && hasSensorReading) "${trueHeading.roundToInt()}°" else "--"
             )
         }
 
@@ -470,13 +495,19 @@ private fun GeodesicQiblaMapCanvas(
         val maxLat = points.maxOf { it.first }
         val minLon = points.minOf { it.second }
         val maxLon = points.maxOf { it.second }
+        val midLat = (minLat + maxLat) / 2.0
+        val midLon = (minLon + maxLon) / 2.0
+        val cosMidLat = cos(Math.toRadians(midLat)).coerceAtLeast(0.2)
         val spanLat = (maxLat - minLat).coerceAtLeast(2.0)
-        val spanLon = (maxLon - minLon).coerceAtLeast(2.0)
+        val spanLonScaled = ((maxLon - minLon) * cosMidLat).coerceAtLeast(2.0)
+        val pxPerDeg = minOf(drawW / spanLonScaled, drawH / spanLat)
+        val centerX = padX + drawW / 2f
+        val centerY = padY + drawH / 2f
 
         fun toOffset(lat: Double, lon: Double): Offset {
-            val nx = ((lon - minLon) / spanLon).toFloat()
-            val ny = (1.0 - (lat - minLat) / spanLat).toFloat()
-            return Offset(padX + nx * drawW, padY + ny * drawH)
+            val dx = ((lon - midLon) * cosMidLat * pxPerDeg).toFloat()
+            val dy = (-(lat - midLat) * pxPerDeg).toFloat()
+            return Offset(centerX + dx, centerY + dy)
         }
 
         val offsets = points.map { (lat, lon) -> toOffset(lat, lon) }

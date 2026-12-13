@@ -9,6 +9,7 @@ import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Receives OS-delivered passive location updates (Mode 2) when the user has granted
@@ -28,13 +29,15 @@ class AutoLocationReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                AutoLocationManager.checkAndUpdateIfMoved(
-                    context = appCtx,
-                    incomingLocation = location,
-                    allowNetworkFallback = false,
-                    ignoreCooldown = true,
-                    postNotification = true
-                )
+                withTimeoutOrNull(8_000L) {
+                    AutoLocationManager.checkAndUpdateIfMoved(
+                        context = appCtx,
+                        incomingLocation = location,
+                        allowNetworkFallback = false,
+                        ignoreCooldown = true,
+                        postNotification = true
+                    )
+                }
             } finally {
                 runCatching { pending.finish() }
             }

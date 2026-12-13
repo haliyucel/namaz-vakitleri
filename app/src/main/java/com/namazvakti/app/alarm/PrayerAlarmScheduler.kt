@@ -2,6 +2,8 @@ package com.namazvakti.app.alarm
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -12,6 +14,8 @@ import com.namazvakti.app.domain.KerahatCalculator
 import com.namazvakti.app.domain.KerahatType
 import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.model.PrayerType
+import com.namazvakti.app.widget.PrayerTimelineWidgetProvider
+import com.namazvakti.app.widget.PrayerWidgetProvider
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
@@ -59,6 +63,8 @@ object PrayerAlarmScheduler {
             cancelAlarm(appCtx, am, sabahAdhanRequestCode(dayOffset), PrayerAlarmReceiver.ACTION_SABAH_ADHAN)
         }
         cancelAlarm(appCtx, am, REQ_KANDIL_REMINDER, PrayerAlarmReceiver.ACTION_KANDIL_REMINDER)
+
+        val hasWidgets = hasActiveWidgets(appCtx)
 
         // Schedule today's remaining + tomorrow's prayers
         for (dayOffset in 0..1) {
@@ -135,7 +141,7 @@ object PrayerAlarmScheduler {
                         (settings.autoSilentEnabled && prayer in settings.autoSilentPrayers)
                     )
                 val silentRefreshOnly = !needsFgs && !anyWarnEnabled && !deferSabahAdhan
-                val needsArrival = needsFgs || anyWarnEnabled || deferSabahAdhan || settings.persistentPrayerBarEnabled
+                val needsArrival = needsFgs || anyWarnEnabled || deferSabahAdhan || settings.persistentPrayerBarEnabled || hasWidgets
 
                 if (needsArrival && prayerMillis > nowMillis + 2_000L) {
                     scheduleExact(
@@ -163,7 +169,7 @@ object PrayerAlarmScheduler {
                         (settings.autoSilentEnabled && PrayerType.IMSAK in settings.autoSilentPrayers) ||
                         settings.hasAnyPreWarningFor(PrayerType.IMSAK)
                 val sabahSilentRefreshOnly = !needsSabahAction
-                if ((needsSabahAction || settings.persistentPrayerBarEnabled) && sabahMillis > nowMillis + 2_000L) {
+                if ((needsSabahAction || settings.persistentPrayerBarEnabled || hasWidgets) && sabahMillis > nowMillis + 2_000L) {
                     scheduleExact(
                         context = appCtx,
                         am = am,
@@ -187,13 +193,15 @@ object PrayerAlarmScheduler {
                 val rangeText = "${window.start.format(TIME_FMT)} - ${window.end.format(TIME_FMT)}"
                 val endText = window.end.format(TIME_FMT)
 
-                if (settings.kerahatAlertEnabled && startMillis > nowMillis + 2_000L) {
+                if ((settings.kerahatAlertEnabled || settings.persistentPrayerBarEnabled || hasWidgets) && startMillis > nowMillis + 2_000L) {
+                    val silentOnly = !settings.kerahatAlertEnabled
                     val intent = Intent(appCtx, PrayerAlarmReceiver::class.java).apply {
                         action = PrayerAlarmReceiver.ACTION_KERAHAT_START
                         putExtra(PrayerAlarmReceiver.EXTRA_KERAHAT_TYPE, window.type.name)
                         putExtra(PrayerAlarmReceiver.EXTRA_PRAYER_TIME_TEXT, rangeText)
                         putExtra(PrayerAlarmReceiver.EXTRA_KERAHAT_END_TEXT, endText)
                         putExtra(PrayerAlarmReceiver.EXTRA_TARGET_TIME_MILLIS, endMillis)
+                        if (silentOnly) putExtra(PrayerAlarmReceiver.EXTRA_SILENT_REFRESH_ONLY, true)
                     }
                     val pi = PendingIntent.getBroadcast(
                         appCtx,
@@ -201,11 +209,11 @@ object PrayerAlarmScheduler {
                         intent,
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
-                    setAlarmCompat(appCtx, am, startMillis, pi, useAlarmClock = true)
+                    setAlarmCompat(appCtx, am, startMillis, pi, useAlarmClock = !silentOnly)
                 }
 
-                // Schedule end alarm to clear Kerahat countdown & switch widget back (essential for Sabah İşrak!)
-                if ((settings.kerahatAlertEnabled || window.type == KerahatType.SABAH) && endMillis > nowMillis + 2_000L) {
+                // Schedule end alarm to clear Kerahat countdown & switch widget/bar back
+                if ((settings.kerahatAlertEnabled || settings.persistentPrayerBarEnabled || hasWidgets || window.type == KerahatType.SABAH) && endMillis > nowMillis + 2_000L) {
                     val endIntent = Intent(appCtx, PrayerAlarmReceiver::class.java).apply {
                         action = PrayerAlarmReceiver.ACTION_KERAHAT_END
                         putExtra(PrayerAlarmReceiver.EXTRA_KERAHAT_TYPE, window.type.name)
@@ -494,6 +502,13 @@ object PrayerAlarmScheduler {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
         }
     }
+
+    private fun hasActiveWidgets(context: Context): Boolean = runCatching {
+        val mgr = AppWidgetManager.getInstance(context)
+        val hasMain = mgr.getAppWidgetIds(ComponentName(context, PrayerWidgetProvider::class.java)).isNotEmpty()
+        val hasTimeline = mgr.getAppWidgetIds(ComponentName(context, PrayerTimelineWidgetProvider::class.java)).isNotEmpty()
+        hasMain || hasTimeline
+    }.getOrDefault(false)
 
     private fun requestCode(dayOffset: Int, prayer: PrayerType, eventKind: Int): Int =
         1000 + dayOffset * 100 + prayer.ordinal * 10 + eventKind

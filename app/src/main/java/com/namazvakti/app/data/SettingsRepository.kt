@@ -23,11 +23,11 @@ class SettingsRepository(context: Context) {
 
     fun current(): AppSettings = _settings.value
 
-    fun update(transform: (AppSettings) -> AppSettings): AppSettings {
+    fun update(transform: (AppSettings) -> AppSettings): AppSettings = synchronized(this) {
         val next = transform(_settings.value)
         save(next)
         _settings.value = next
-        return next
+        next
     }
 
     private fun load(): AppSettings {

@@ -17,6 +17,17 @@ object ReleaseNotesData {
 
     val entries: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
+            version = "v1.2.5",
+            date = "13.12.2026",
+            title = "Kapsamlı Kod Denetimi, Güvenlik ve Kararlılık Güncellemesi",
+            changes = listOf(
+                "Sabah kerahat alarmının Güneş vakti alarmıyla çakışarak iptal olması, Otomatik Sessiz Mod yarış/takılma riski ve Ezan servisinin arka plan başlatma hatalarına karşı korunması giderildi.",
+                "Bildirim kartı ve widget iyileştirmeleri: Kerahat vaktinde yanlış 'Son X dk • Öğle' yazısı ve yeşil rozet yerine turuncu kerahat çıkışı gösterilir; son 1 saniyede oluşan '1s' rozet hatası ve Now Bar uzun bekleme donması düzeltildi.",
+                "Hesaplama ve güncelleyici güvenliği: Yaz aylarında gece yarısı sonrası Yatsı vakti, yüksek enlem (kutup) NaN koruması, DST saat geçişi hassasiyeti ve APK indirmede boyut/imza/HTTPS doğrulaması eklendi.",
+                "Arayüz düzeltmeleri: Geri bildirim e-postasındaki '%40' adres bozulması, Zekât hesaplayıcıda Türkçe binlik nokta (300.000 ₺) ayrıştırması, Yakındaki Camiler liste çökme/yarış riski, Kilit Ekranı 'Uygulamayı Aç' kilit açma isteği, Kıble sensörü ilk okuma doğrulaması, Koyu Tema okunabilirliği ve 180 dk sessiz süre sürgüsü düzeltildi."
+            )
+        ),
+        ReleaseNoteEntry(
             version = "v1.2.4",
             date = "11.12.2026",
             title = "Hilaldeki Dakika Düzeltmesi",

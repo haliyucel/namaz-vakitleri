@@ -66,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +78,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.namazvakti.app.data.FiqhCategory
@@ -86,6 +88,7 @@ import com.namazvakti.app.data.KazaRepository
 import com.namazvakti.app.data.KazaTrackerState
 import com.namazvakti.app.data.ReligiousGuideData
 import com.namazvakti.app.domain.KazaCalculator
+import com.namazvakti.app.domain.ZekatCalculator
 import com.namazvakti.app.model.LocationInfo
 import com.namazvakti.app.ui.theme.EmeraldDeep
 import com.namazvakti.app.ui.theme.EmeraldLight
@@ -107,7 +110,7 @@ fun RehberScreen(
     onOpenImsakiye: () -> Unit,
     onOpenNearbyMosques: () -> Unit
 ) {
-    var subTab by remember { mutableIntStateOf(0) } // 0 = Kaza, 1 = Dualar, 2 = Bilgiler & Tesbih, 3 = Araçlar
+    var subTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Kaza, 1 = Dualar, 2 = Bilgiler & Tesbih, 3 = Araçlar
     val kazaState by kazaRepository.state.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -123,11 +126,13 @@ fun RehberScreen(
                     selected = subTab == idx,
                     onClick = { subTab = idx },
                     shape = SegmentedButtonDefaults.itemShape(index = idx, count = labels.size),
+                    icon = {},
                     label = {
                         Text(
                             text = label,
                             maxLines = 1,
                             softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
@@ -472,13 +477,16 @@ private fun KazaCalculatorTab(
                             Column {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = "Aylık mazeret günü düşümü (isteğe bağlı)",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
                                     )
+                                    Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = if (exemptDaysPerMonth == 0) "Yok" else "$exemptDaysPerMonth gün/ay",
                                         style = MaterialTheme.typography.labelMedium,
@@ -868,10 +876,11 @@ private fun KazaCalculatorTab(
                 Row {
                     TextButton(
                         onClick = {
-                            val days = fastingEditText.toIntOrNull() ?: 0
+                            val days = fastingEditText.toIntOrNull() ?: return@TextButton
                             repository.addFastingDebt(days, replaceExisting = true)
                             showFastingEditDialog = false
-                        }
+                        },
+                        enabled = fastingEditText.isNotBlank()
                     ) { Text("Sıfırdan Ayarla") }
                     TextButton(onClick = { showFastingEditDialog = false }) { Text("İptal") }
                 }
@@ -991,7 +1000,7 @@ private fun ReligiousGuideTab() {
         // Compact Zekat %2.5 quick calculator when Zekat category is selected
         if (selectedCategory == FiqhCategory.ZEKAT) {
             item {
-                val netAmount = zekatAmountInput.replace(",", ".").toDoubleOrNull() ?: 0.0
+                val netAmount = ZekatCalculator.parseTurkishAmount(zekatAmountInput)
                 val zekatDue = netAmount / 40.0
                 Card(
                     shape = RoundedCornerShape(16.dp),

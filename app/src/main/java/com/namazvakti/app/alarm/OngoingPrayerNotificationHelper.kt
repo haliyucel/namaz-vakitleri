@@ -141,7 +141,7 @@ object OngoingPrayerNotificationHelper {
             nowMillis = nowWallMillis,
             targetMillis = realTargetWallMillis
         )
-        val displayMinCeil = previewMinutesOverride ?: realMinCeil
+        val displayMinCeil = (previewMinutesOverride ?: realMinCeil).coerceAtLeast(1)
         val inLast60Min = displayMinCeil in 1..StatusBarCountdownIcon.MAX_COUNTDOWN_MINUTES
 
         if (previewMinutesOverride == null) {
@@ -166,7 +166,10 @@ object OngoingPrayerNotificationHelper {
             (elapsedSec.toFloat() / totalSec.toFloat()).coerceIn(0.05f, 1f)
         }
 
-        val badgeBitmap = StatusBarCountdownIcon.createColoredCrescentBadgeBitmap(displayMinCeil)
+        val badgeBitmap = StatusBarCountdownIcon.createColoredCrescentBadgeBitmap(
+            remainingMinutes = displayMinCeil,
+            colorOverride = if (activeKerahat != null) StatusBarCountdownIcon.COLOR_ORANGE else null
+        )
 
         val countdownPrefix = if (activeKerahat != null) "Kerahat" else dativeLabel(nextSlot)
         val nextShortLabel = shortLabel(nextSlot)
@@ -248,13 +251,16 @@ object OngoingPrayerNotificationHelper {
             rv.setChronometer(R.id.nb_countdown, baseElapsed, null, true)
 
             if (isExpanded) {
-                val subLine = if (inLast60Min) {
-                    "Son $displayMinCeil dk • $nextShortLabel $nextTimeStr"
-                } else {
-                    "$cityShort • $nextShortLabel $nextTimeStr"
+                val subLine = when {
+                    activeKerahat != null ->
+                        "Kerahat çıkışı ${activeKerahat.end.format(TIME_FMT)} • $nextShortLabel $nextTimeStr"
+                    inLast60Min ->
+                        "Son $displayMinCeil dk • $nextShortLabel $nextTimeStr"
+                    else ->
+                        "$cityShort • $nextShortLabel $nextTimeStr"
                 }
                 rv.setTextViewText(R.id.nb_stage_sub, subLine)
-                rv.setTextColor(R.id.nb_stage_sub, if (inLast60Min) countdownTextColor else secondaryColor)
+                rv.setTextColor(R.id.nb_stage_sub, if (inLast60Min || activeKerahat != null) countdownTextColor else secondaryColor)
             }
 
             rv.setViewVisibility(R.id.nb_col_sabah, if (showSabahCol) View.VISIBLE else View.GONE)

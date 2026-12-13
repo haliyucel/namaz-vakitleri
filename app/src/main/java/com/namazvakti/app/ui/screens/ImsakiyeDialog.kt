@@ -193,7 +193,7 @@ fun ImsakiyeDialog(
                             }
                         }
 
-                        // Mode Switcher & Month Stepper
+                        // Mode Switcher & Month Stepper (2 clean rows so controls never clip on 360dp screens)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -223,42 +223,49 @@ fun ImsakiyeDialog(
                                     )
                                 )
                             }
-
-                            if (!ramadanMode) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(
-                                        onClick = { selectedYearMonth = selectedYearMonth.minusMonths(1) },
-                                        modifier = Modifier.size(34.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                                            contentDescription = "Önceki ay",
-                                            tint = Color.White
-                                        )
-                                    }
-                                    Text(
-                                        text = selectedYearMonth.atDay(1).format(monthFmt),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color.White
-                                    )
-                                    IconButton(
-                                        onClick = { selectedYearMonth = selectedYearMonth.plusMonths(1) },
-                                        modifier = Modifier.size(34.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                            contentDescription = "Sonraki ay",
-                                            tint = Color.White
-                                        )
-                                    }
-                                }
-                            } else {
+                            if (ramadanMode) {
                                 Text(
                                     text = "${ramadanStart.format(dayFmt)} başlangıç",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = GoldSoft
+                                    color = GoldSoft,
+                                    maxLines = 1
                                 )
+                            }
+                        }
+
+                        if (!ramadanMode) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = { selectedYearMonth = selectedYearMonth.minusMonths(1) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                        contentDescription = "Önceki ay",
+                                        tint = Color.White
+                                    )
+                                }
+                                Text(
+                                    text = selectedYearMonth.atDay(1).format(monthFmt),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                                IconButton(
+                                    onClick = { selectedYearMonth = selectedYearMonth.plusMonths(1) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = "Sonraki ay",
+                                        tint = Color.White
+                                    )
+                                }
                             }
                         }
                     }

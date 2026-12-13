@@ -349,7 +349,7 @@ private fun TesbihatStepCard(
             containerColor = if (done) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
             else MaterialTheme.colorScheme.surface
         ),
-        border = if (done) BorderStroke(1.dp, EmeraldPrimary) else null
+        border = if (done) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         Column(
             modifier = Modifier
@@ -363,13 +363,13 @@ private fun TesbihatStepCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (done) EmeraldPrimary else MaterialTheme.colorScheme.primaryContainer
+                    color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
                         text = "${step.order}",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (done) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = if (done) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -391,7 +391,7 @@ private fun TesbihatStepCard(
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = "Tamamlandı",
-                        tint = EmeraldPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -457,7 +457,7 @@ private fun DailyDhikrCard(
             containerColor = if (done) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
             else MaterialTheme.colorScheme.surface
         ),
-        border = if (done) BorderStroke(1.dp, EmeraldPrimary) else null
+        border = if (done) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         Column(
             modifier = Modifier
@@ -486,7 +486,7 @@ private fun DailyDhikrCard(
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        tint = EmeraldPrimary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
                     )
                 }

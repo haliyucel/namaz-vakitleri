@@ -321,7 +321,11 @@ fun IslamicToolsTab(
                                     },
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = if (zekatResult.isZekatRequired) EmeraldPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (zekatResult.isZekatRequired) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
                                 )
                             }
                             if (zekatResult.fitreTotal > 0.0) {
@@ -408,13 +412,12 @@ fun IslamicToolsTab(
                             IntDateField(Modifier.weight(1f), "Ay (1-12)", gMonth) { gMonth = it }
                             IntDateField(Modifier.weight(1.2f), "Yıl", gYear) { gYear = it }
                         }
-                        val parsed = runCatching {
-                            LocalDate.of(
-                                (gYear.toIntOrNull() ?: today.year).coerceIn(1900, 2200),
-                                (gMonth.toIntOrNull() ?: today.monthValue).coerceIn(1, 12),
-                                (gDay.toIntOrNull() ?: today.dayOfMonth).coerceIn(1, 31)
-                            )
-                        }.getOrNull()
+                        val parsedYear = gYear.toIntOrNull()?.takeIf { it in 1900..2200 }
+                        val parsedMonth = gMonth.toIntOrNull()?.takeIf { it in 1..12 }
+                        val parsedDay = gDay.toIntOrNull()?.takeIf { it in 1..31 }
+                        val parsed = if (parsedYear != null && parsedMonth != null && parsedDay != null) {
+                            runCatching { LocalDate.of(parsedYear, parsedMonth, parsedDay) }.getOrNull()
+                        } else null
 
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -437,14 +440,14 @@ fun IslamicToolsTab(
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
-                                        text = "${parsed.format(dayOfWeekFmt)} • ${parsed.format(fullDateFmt)}",
+                                        text = parsed.format(fullDateFmt),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                                         textAlign = TextAlign.Center
                                     )
                                 } else {
                                     Text(
-                                        text = "Geçerli bir Miladi tarih girin",
+                                        text = "Geçerli bir Miladi tarih girin (1900-2200)",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.error
                                     )
@@ -465,13 +468,17 @@ fun IslamicToolsTab(
                                 )
                             }
                         }
-                        val converted = runCatching {
-                            HijriCalendarConverter.hijriToGregorian(
-                                year = (hYear.toIntOrNull() ?: todayHijri.year).coerceIn(1200, 1700),
-                                month = hMonth,
-                                day = (hDay.toIntOrNull() ?: 1).coerceIn(1, 30)
-                            )
-                        }.getOrNull()
+                        val validHYear = hYear.toIntOrNull()?.takeIf { it in 1200..1700 }
+                        val validHDay = hDay.toIntOrNull()?.takeIf { it in 1..30 }
+                        val converted = if (validHYear != null && validHDay != null) {
+                            runCatching {
+                                HijriCalendarConverter.hijriToGregorian(
+                                    year = validHYear,
+                                    month = hMonth,
+                                    day = validHDay
+                                )
+                            }.getOrNull()
+                        } else null
 
                         Surface(
                             shape = RoundedCornerShape(14.dp),
@@ -484,7 +491,7 @@ fun IslamicToolsTab(
                                     .padding(14.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                if (converted != null) {
+                                if (converted != null && validHYear != null && validHDay != null) {
                                     Text(
                                         text = converted.format(fullDateFmt),
                                         style = MaterialTheme.typography.titleLarge,
@@ -493,14 +500,14 @@ fun IslamicToolsTab(
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
-                                        text = "${(hDay.toIntOrNull() ?: 1).coerceIn(1, 30)} ${HijriCalendarConverter.monthNameTr(hMonth)} ${hYear.toIntOrNull() ?: todayHijri.year} Hicrî",
+                                        text = "$validHDay ${HijriCalendarConverter.monthNameTr(hMonth)} $validHYear Hicrî",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                                         textAlign = TextAlign.Center
                                     )
                                 } else {
                                     Text(
-                                        text = "Geçerli bir Hicri tarih girin",
+                                        text = "Geçerli bir Hicri tarih girin (1200-1700)",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.error
                                     )
@@ -555,7 +562,7 @@ private fun IntDateField(
 }
 
 private fun parseDecimalTr(raw: String): Double =
-    raw.trim().replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+    ZekatCalculator.parseTurkishAmount(raw)
 
 private fun formatTl(amount: Double, locale: Locale): String =
     String.format(locale, "%,.0f ₺", amount)

@@ -6,6 +6,7 @@ import com.namazvakti.app.model.PrayerType
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -14,7 +15,7 @@ import kotlin.math.atan
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.tan
 
@@ -38,8 +39,17 @@ object PrayerTimeCalculator {
         method: CalculationMethod = CalculationMethod.DIYANET
     ): PrayerDay {
         val zone = runCatching { ZoneId.of(timezoneId) }.getOrDefault(ZoneId.systemDefault())
-        val tzOffsetHours = zone.rules.getOffset(date.atTime(12, 0)).totalSeconds / 3600.0
         val jd0 = julianDay(date.year, date.monthValue, date.dayOfMonth) - longitude / (15.0 * 24.0)
+
+        // Polar safety (aqrab al-bilad): if sunrise/sunset cannot occur at this latitude on this date,
+        // clamp effective latitude to ±65.0° so midnight sun / polar night never yields NaN -> 00:00.
+        val probeRise = sunAngleTime(jd0 + 6.0 / 24.0, latitude, -0.8333, isMorning = true)
+        val probeSet = sunAngleTime(jd0 + 18.0 / 24.0, latitude, -0.8333, isMorning = false)
+        val calcLat = if (probeRise.isNaN() || probeSet.isNaN()) {
+            latitude.coerceIn(-65.0, 65.0)
+        } else {
+            latitude
+        }
 
         // Initial approximations (in fraction of day)
         var tImsak = 5.0 / 24.0
@@ -51,13 +61,13 @@ object PrayerTimeCalculator {
 
         // 2-pass iterative refinement for solar declination & equation of time
         repeat(2) {
-            val fajrH = sunAngleTime(jd0 + tImsak, latitude, -method.fajrAngle, isMorning = true)
-            val sunriseH = sunAngleTime(jd0 + tGunes, latitude, -0.8333, isMorning = true)
+            val fajrH = sunAngleTime(jd0 + tImsak, calcLat, -method.fajrAngle, isMorning = true)
+            val sunriseH = sunAngleTime(jd0 + tGunes, calcLat, -0.8333, isMorning = true)
             val dhuhrH = midDay(jd0 + tOgle)
-            val asrH = asrTime(jd0 + tIkindi, latitude, method.asrShadowFactor)
-            val sunsetH = sunAngleTime(jd0 + tAksam, latitude, -0.8333, isMorning = false)
+            val asrH = asrTime(jd0 + tIkindi, calcLat, method.asrShadowFactor)
+            val sunsetH = sunAngleTime(jd0 + tAksam, calcLat, -0.8333, isMorning = false)
             val ishaH = if (method.ishaAngle != null) {
-                sunAngleTime(jd0 + tYatsi, latitude, -method.ishaAngle, isMorning = false)
+                sunAngleTime(jd0 + tYatsi, calcLat, -method.ishaAngle, isMorning = false)
             } else {
                 sunsetH + (method.ishaMinutesAfterMaghrib ?: 90) / 60.0
             }
@@ -80,21 +90,23 @@ object PrayerTimeCalculator {
             tYatsi = safeIsha / 24.0
         }
 
-        val shift = tzOffsetHours - longitude / 15.0
-        val imsakHours = tImsak * 24.0 + shift + method.imsakOffsetMin / 60.0
-        val gunesHours = tGunes * 24.0 + shift + method.gunesOffsetMin / 60.0
-        val ogleHours = tOgle * 24.0 + shift + method.ogleOffsetMin / 60.0
-        val ikindiHours = tIkindi * 24.0 + shift + method.ikindiOffsetMin / 60.0
-        val aksamHours = tAksam * 24.0 + shift + method.aksamOffsetMin / 60.0
-        val yatsiHours = tYatsi * 24.0 + shift + method.yatsiOffsetMin / 60.0
+        // Convert each prayer's UTC time independently into [zone] so DST transition days are exact per prayer
+        val lonHours = longitude / 15.0
+        val utcDayStart = date.atStartOfDay(ZoneOffset.UTC)
+        fun utcHoursToZoneTime(solarHours: Double, offsetMin: Int): LocalTime {
+            if (solarHours.isNaN() || solarHours.isInfinite()) return LocalTime.MIDNIGHT
+            val utcHours = solarHours - lonHours + offsetMin / 60.0
+            val utcMinutes = (utcHours * 60.0).roundToLong()
+            return utcDayStart.plusMinutes(utcMinutes).withZoneSameInstant(zone).toLocalTime()
+        }
 
         val times = linkedMapOf(
-            PrayerType.IMSAK to hoursToLocalTime(imsakHours),
-            PrayerType.GUNES to hoursToLocalTime(gunesHours),
-            PrayerType.OGLE to hoursToLocalTime(ogleHours),
-            PrayerType.IKINDI to hoursToLocalTime(ikindiHours),
-            PrayerType.AKSAM to hoursToLocalTime(aksamHours),
-            PrayerType.YATSI to hoursToLocalTime(yatsiHours)
+            PrayerType.IMSAK to utcHoursToZoneTime(tImsak * 24.0, method.imsakOffsetMin),
+            PrayerType.GUNES to utcHoursToZoneTime(tGunes * 24.0, method.gunesOffsetMin),
+            PrayerType.OGLE to utcHoursToZoneTime(tOgle * 24.0, method.ogleOffsetMin),
+            PrayerType.IKINDI to utcHoursToZoneTime(tIkindi * 24.0, method.ikindiOffsetMin),
+            PrayerType.AKSAM to utcHoursToZoneTime(tAksam * 24.0, method.aksamOffsetMin),
+            PrayerType.YATSI to utcHoursToZoneTime(tYatsi * 24.0, method.yatsiOffsetMin)
         )
 
         return PrayerDay(
@@ -153,7 +165,8 @@ object PrayerTimeCalculator {
 
     private fun asrTime(jd: Double, latitude: Double, shadowFactor: Double): Double {
         val (decl, _) = sunPosition(jd)
-        val altitudeDeg = atanDeg(1.0 / (shadowFactor + tanDeg(abs(latitude - decl))))
+        val delta = abs(latitude - decl).coerceAtMost(89.5)
+        val altitudeDeg = atanDeg(1.0 / (shadowFactor + tanDeg(delta)))
         return sunAngleTime(jd, latitude, altitudeDeg, isMorning = false)
     }
 
@@ -167,13 +180,6 @@ object PrayerTimeCalculator {
         val a = floor(y / 100.0)
         val b = 2.0 - a + floor(a / 4.0)
         return floor(365.25 * (y + 4716)) + floor(30.6001 * (m + 1)) + day + b - 1524.5
-    }
-
-    private fun hoursToLocalTime(hours: Double): LocalTime {
-        if (hours.isNaN() || hours.isInfinite()) return LocalTime.MIDNIGHT
-        val normalized = positiveMod(hours, 24.0)
-        val totalMinutes = (normalized * 60.0).roundToInt() % (24 * 60)
-        return LocalTime.of(totalMinutes / 60, totalMinutes % 60)
     }
 
     private fun positiveMod(value: Double, mod: Double): Double {

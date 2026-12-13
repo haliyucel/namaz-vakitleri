@@ -319,9 +319,26 @@ class KazaRepository(context: Context) {
     fun undoLastAction() {
         val snap = undoSnapshot ?: return
         undoSnapshot = null
-        val restored = snap.copy(canUndo = false)
+        val cur = _state.value
+        val restored = snap.copy(
+            canUndo = false,
+            tesbihIndex = cur.tesbihIndex,
+            tesbihCount = cur.tesbihCount,
+            tesbihTotal = cur.tesbihTotal
+        )
         save(restored)
         _state.value = restored
+    }
+
+    /** Ensures daily counters roll over cleanly when the app stays alive past midnight. */
+    fun normalizeToday() {
+        val todayIso = LocalDate.now().toString()
+        val cur = _state.value
+        if (cur.todayDateIso != todayIso) {
+            val normalized = KazaStateReducer.normalizeForDate(cur, todayIso)
+            save(normalized)
+            _state.value = normalized
+        }
     }
 
     fun resetAllKaza() {

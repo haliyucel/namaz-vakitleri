@@ -72,6 +72,7 @@ import com.namazvakti.app.update.UpdateCheckResult
 import com.namazvakti.app.update.UpdateUiState
 import com.namazvakti.app.widget.PrayerTimelineWidgetProvider
 import com.namazvakti.app.widget.PrayerWidgetProvider
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -149,10 +150,19 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
     var hasLocationPerm by remember { mutableStateOf(AutoLocationManager.hasForegroundPermission(activity)) }
     var hasBatteryExemption by remember { mutableStateOf(isIgnoringBatteryOptimizations(activity)) }
     var hasBackgroundLocationPerm by remember { mutableStateOf(AutoLocationManager.hasBackgroundPermission(activity)) }
+    var pendingBgLocationRequest by remember { mutableStateOf(false) }
+    var pendingResumeInstallPath by remember { mutableStateOf<String?>(null) }
+    var syncJob by remember { mutableStateOf<Job?>(null) }
+    var gpsJob by remember { mutableStateOf<Job?>(null) }
 
     fun installDownloadedApk(apkPath: String) {
         val file = File(apkPath)
         if (!file.exists()) return
+        if (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            pendingResumeInstallPath = apkPath
+            return
+        }
+        pendingResumeInstallPath = null
         if (!GitHubUpdateManager.canInstallPackages(activity)) {
             updateState = updateState.copy(awaitingInstallPermission = true)
             showInstallPermissionDialog = true
@@ -209,8 +219,31 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
 
     var permissions by remember { mutableStateOf(readPermissions()) }
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Clear color preview test automatically when navigating away from Settings
+    LaunchedEffect(selectedTab) {
+        if (selectedTab != AppTab.SETTINGS.ordinal && activeColorPreviewMinutes != null) {
+            activeColorPreviewMinutes = null
+            OngoingPrayerNotificationHelper.update(activity, null)
+            FloatingCountdownOverlayService.sync(
+                activity,
+                enabled = app.settingsRepository.current().floatingBadgeEnabled,
+                previewMinutesOverride = null
+            )
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && activeColorPreviewMinutes != null) {
+                activeColorPreviewMinutes = null
+                OngoingPrayerNotificationHelper.update(activity, null)
+                FloatingCountdownOverlayService.sync(
+                    activity,
+                    enabled = app.settingsRepository.current().floatingBadgeEnabled,
+                    previewMinutesOverride = null
+                )
+            }
             if (event == Lifecycle.Event.ON_RESUME) {
                 permissions = readPermissions()
                 hasOverlayPerm = FloatingCountdownOverlayService.canDrawOverlays(activity)
@@ -218,6 +251,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                 hasLocationPerm = AutoLocationManager.hasForegroundPermission(activity)
                 hasBatteryExemption = isIgnoringBatteryOptimizations(activity)
                 hasBackgroundLocationPerm = AutoLocationManager.hasBackgroundPermission(activity)
+                app.kazaRepository.normalizeToday()
                 AutoSilentManager.syncState(activity)
                 AutoLocationManager.syncPassiveListener(activity)
                 OngoingPrayerNotificationHelper.update(activity, activeColorPreviewMinutes)
@@ -243,12 +277,17 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                         }
                     }
                 }
-                val apkPath = updateState.downloadedApkPath
-                if (updateState.awaitingInstallPermission &&
-                    !apkPath.isNullOrBlank() &&
-                    GitHubUpdateManager.canInstallPackages(activity)
-                ) {
-                    installDownloadedApk(apkPath)
+                val deferredApk = pendingResumeInstallPath
+                if (!deferredApk.isNullOrBlank()) {
+                    installDownloadedApk(deferredApk)
+                } else {
+                    val apkPath = updateState.downloadedApkPath
+                    if (updateState.awaitingInstallPermission &&
+                        !apkPath.isNullOrBlank() &&
+                        GitHubUpdateManager.canInstallPackages(activity)
+                    ) {
+                        installDownloadedApk(apkPath)
+                    }
                 }
             }
         }
@@ -294,35 +333,65 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
     }
 
     fun syncOnlinePrayers(forceRefresh: Boolean = false) {
-        scope.launch {
+        syncJob?.cancel()
+        lateinit var launched: Job
+        launched = scope.launch {
             isRefreshing = true
-            val currentSettings = app.settingsRepository.current()
-            val z = runCatching { ZoneId.of(currentSettings.location.timezoneId) }
-                .getOrDefault(ZoneId.systemDefault())
-            val d = LocalDate.now(z)
-            todayPrayers = app.prayerTimesRepository.getOrFetchPrayerDay(
-                date = d,
-                location = currentSettings.location,
-                method = currentSettings.calculationMethod,
-                forceRefresh = forceRefresh
-            )
-            tomorrowPrayers = app.prayerTimesRepository.getOrFetchPrayerDay(
-                date = d.plusDays(1),
-                location = currentSettings.location,
-                method = currentSettings.calculationMethod,
-                forceRefresh = forceRefresh
-            )
-            PrayerAlarmScheduler.rescheduleAll(activity, currentSettings, app.prayerTimesRepository)
-            PrayerWidgetProvider.updateAll(activity)
-            PrayerTimelineWidgetProvider.updateAll(activity)
-            OngoingPrayerNotificationHelper.update(activity, activeColorPreviewMinutes)
-            FloatingCountdownOverlayService.sync(
-                activity,
-                enabled = currentSettings.floatingBadgeEnabled,
-                previewMinutesOverride = activeColorPreviewMinutes
-            )
-            isRefreshing = false
+            try {
+                val currentSettings = app.settingsRepository.current()
+                val z = runCatching { ZoneId.of(currentSettings.location.timezoneId) }
+                    .getOrDefault(ZoneId.systemDefault())
+                val d = LocalDate.now(z)
+                val fetchedToday = app.prayerTimesRepository.getOrFetchPrayerDay(
+                    date = d,
+                    location = currentSettings.location,
+                    method = currentSettings.calculationMethod,
+                    forceRefresh = forceRefresh
+                )
+                val fetchedTomorrow = app.prayerTimesRepository.getOrFetchPrayerDay(
+                    date = d.plusDays(1),
+                    location = currentSettings.location,
+                    method = currentSettings.calculationMethod,
+                    forceRefresh = forceRefresh
+                )
+                // Guard against stale response after user changed location/method while fetch was in flight
+                val latest = app.settingsRepository.current()
+                if (latest.location != currentSettings.location ||
+                    latest.calculationMethod != currentSettings.calculationMethod
+                ) {
+                    return@launch
+                }
+                // Sync authoritative Aladhan IANA timezone if saved city had a fallback device timezone
+                val effectiveSettings = if (fetchedToday.timezoneId.isNotBlank() &&
+                    fetchedToday.timezoneId != latest.location.timezoneId &&
+                    runCatching { ZoneId.of(fetchedToday.timezoneId) }.isSuccess
+                ) {
+                    app.settingsRepository.update { s ->
+                        if (s.location == latest.location) {
+                            s.copy(location = s.location.copy(timezoneId = fetchedToday.timezoneId))
+                        } else s
+                    }
+                } else {
+                    latest
+                }
+                todayPrayers = fetchedToday
+                tomorrowPrayers = fetchedTomorrow
+                PrayerAlarmScheduler.rescheduleAll(activity, effectiveSettings, app.prayerTimesRepository)
+                PrayerWidgetProvider.updateAll(activity)
+                PrayerTimelineWidgetProvider.updateAll(activity)
+                OngoingPrayerNotificationHelper.update(activity, activeColorPreviewMinutes)
+                FloatingCountdownOverlayService.sync(
+                    activity,
+                    enabled = effectiveSettings.floatingBadgeEnabled,
+                    previewMinutesOverride = activeColorPreviewMinutes
+                )
+            } finally {
+                if (syncJob === launched) {
+                    isRefreshing = false
+                }
+            }
         }
+        syncJob = launched
     }
 
     LaunchedEffect(settings.location, settings.calculationMethod, todayDate) {
@@ -353,6 +422,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
     val autoLocationBgPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        pendingBgLocationRequest = false
         hasLocationPerm = AutoLocationManager.hasForegroundPermission(activity)
         hasBackgroundLocationPerm = AutoLocationManager.hasBackgroundPermission(activity)
         AutoLocationManager.syncPassiveListener(activity)
@@ -363,9 +433,11 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                 Toast.LENGTH_SHORT
             ).show()
         } else {
-            runCatching {
-                activity.startActivity(AutoLocationManager.createAppSettingsIntent(activity))
-            }
+            Toast.makeText(
+                activity,
+                "Arka plan konum izni için Uygulama Ayarları → Konum → Her zaman izin ver seçebilirsiniz.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -376,6 +448,12 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
         hasBackgroundLocationPerm = AutoLocationManager.hasBackgroundPermission(activity)
         AutoLocationManager.syncPassiveListener(activity)
         if (hasLocationPerm) {
+            if (pendingBgLocationRequest && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !hasBackgroundLocationPerm) {
+                pendingBgLocationRequest = false
+                autoLocationBgPermissionLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            } else {
+                pendingBgLocationRequest = false
+            }
             scope.launch {
                 val moved = AutoLocationManager.checkAndUpdateIfMoved(
                     context = activity,
@@ -391,6 +469,8 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                     ).show()
                 }
             }
+        } else {
+            pendingBgLocationRequest = false
         }
     }
 
@@ -405,6 +485,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
 
     fun requestAutoLocationBackgroundPermission() {
         if (!AutoLocationManager.hasForegroundPermission(activity)) {
+            pendingBgLocationRequest = true
             requestAutoLocationForegroundPermission()
             return
         }
@@ -417,23 +498,31 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
     }
 
     fun runGpsDetection() {
-        scope.launch {
+        gpsJob?.cancel()
+        lateinit var launched: Job
+        launched = scope.launch {
             isDetectingGps = true
             gpsError = null
-            val res = app.locationRepository.detectCurrentLocation()
-            res.onSuccess { detected ->
-                gpsResult = detected
-                updateAndReschedule { it.copy(location = detected.detectedLocation) }
-                Toast.makeText(
-                    activity,
-                    "Konum bulundu: ${detected.detectedLocation.displayTitle}",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }.onFailure { err ->
-                gpsError = err.message ?: "Konum alınamadı."
+            try {
+                val res = app.locationRepository.detectCurrentLocation()
+                res.onSuccess { detected ->
+                    gpsResult = detected
+                    updateAndReschedule { it.copy(location = detected.detectedLocation) }
+                    Toast.makeText(
+                        activity,
+                        "Konum bulundu: ${detected.detectedLocation.displayTitle}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }.onFailure { err ->
+                    gpsError = err.message ?: "Konum alınamadı."
+                }
+            } finally {
+                if (gpsJob === launched) {
+                    isDetectingGps = false
+                }
             }
-            isDetectingGps = false
         }
+        gpsJob = launched
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
@@ -627,6 +716,8 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                     gpsError = gpsError,
                     onRequestGpsLocation = { requestGpsLocation() },
                     onSelectLocation = { loc ->
+                        gpsJob?.cancel()
+                        isDetectingGps = false
                         updateAndReschedule { it.copy(location = loc) }
                         Toast.makeText(activity, "Konum seçildi: ${loc.displayTitle}", Toast.LENGTH_SHORT).show()
                         selectedTab = AppTab.TIMES.ordinal

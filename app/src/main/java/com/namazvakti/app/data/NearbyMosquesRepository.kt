@@ -112,22 +112,34 @@ class NearbyMosquesRepository(context: Context) {
         countryCode: String = "TR",
         forceRefresh: Boolean = false
     ): Result<NearbyMosquesResult> = withContext(Dispatchers.IO) {
-        val cached = getCachedMosques(latitude, longitude, radiusMeters)
-        if (!forceRefresh && cached != null && cached.isNotEmpty()) {
-            return@withContext Result.success(
-                NearbyMosquesResult(
-                    mosques = cached,
-                    effectiveRadiusMeters = radiusMeters,
-                    fromCache = true,
-                    sourceNote = "Kayıtlı liste"
-                )
-            )
-        }
-
-        // Try requested radius; if empty, auto-widen up to 10 km so user always sees nearest mosques
+        // Check cache across candidate radii so auto-widened results (e.g. 2 km -> 5 km) hit cache too
         val candidateRadii = listOf(radiusMeters, 5000, 10000)
             .filter { it >= radiusMeters }
             .distinct()
+
+        var cachedHit: Pair<Int, List<NearbyMosque>>? = null
+        for (r in candidateRadii) {
+            val list = getCachedMosques(latitude, longitude, r)
+            if (!list.isNullOrEmpty()) {
+                cachedHit = r to list
+                break
+            }
+        }
+        if (!forceRefresh && cachedHit != null) {
+            val (hitRadius, hitList) = cachedHit
+            return@withContext Result.success(
+                NearbyMosquesResult(
+                    mosques = hitList,
+                    effectiveRadiusMeters = hitRadius,
+                    fromCache = true,
+                    sourceNote = if (hitRadius > radiusMeters) {
+                        "Kayıtlı liste (${hitRadius / 1000} km)"
+                    } else {
+                        "Kayıtlı liste"
+                    }
+                )
+            )
+        }
 
         for (searchRadius in candidateRadii) {
             val collected = mutableListOf<NearbyMosque>()
@@ -175,11 +187,12 @@ class NearbyMosquesRepository(context: Context) {
             }
         }
 
-        if (cached != null && cached.isNotEmpty()) {
+        if (cachedHit != null) {
+            val (hitRadius, hitList) = cachedHit
             return@withContext Result.success(
                 NearbyMosquesResult(
-                    mosques = cached,
-                    effectiveRadiusMeters = radiusMeters,
+                    mosques = hitList,
+                    effectiveRadiusMeters = hitRadius,
                     fromCache = true,
                     sourceNote = "Çevrimdışı önbellek"
                 )
@@ -313,7 +326,14 @@ class NearbyMosquesRepository(context: Context) {
                     .put("lon", m.longitude)
             )
         }
-        prefs.edit().putString(cacheKey(lat, lon, radiusMeters), arr.toString()).apply()
+        val key = cacheKey(lat, lon, radiusMeters)
+        val editor = prefs.edit()
+        // Cap cache to ~20 entries so SharedPreferences XML never grows unbounded
+        val allKeys = prefs.all.keys.filter { it.startsWith("mosques_") && it != key }
+        if (allKeys.size >= 20) {
+            allKeys.take(allKeys.size - 19).forEach { editor.remove(it) }
+        }
+        editor.putString(key, arr.toString()).apply()
     }
 
     private fun cacheKey(lat: Double, lon: Double, radiusMeters: Int): String {
@@ -375,10 +395,11 @@ class NearbyMosquesRepository(context: Context) {
                 ).distinct()
 
                 val bearing = computeBearingDegrees(originLat, originLon, mLat, mLon)
+                val osmType = props.optString("osm_type", "x")
                 val osmId = props.optLong("osm_id", i.toLong())
                 result.add(
                     NearbyMosque(
-                        id = "ph_$osmId",
+                        id = "ph_${osmType}_$osmId",
                         name = name,
                         address = addrParts.joinToString(", "),
                         latitude = mLat,
@@ -486,11 +507,12 @@ class NearbyMosquesRepository(context: Context) {
                 ).distinct()
                 val address = addrParts.joinToString(", ")
                 val bearing = computeBearingDegrees(originLat, originLon, mLat, mLon)
+                val elType = el.optString("type", "el")
                 val elId = el.optLong("id", i.toLong())
 
                 result.add(
                     NearbyMosque(
-                        id = "osm_$elId",
+                        id = "osm_${elType}_$elId",
                         name = name,
                         address = address,
                         latitude = mLat,
@@ -515,7 +537,7 @@ class NearbyMosquesRepository(context: Context) {
             val kept = mutableListOf<NearbyMosque>()
             for (candidate in sorted) {
                 val duplicateIdx = kept.indexOfFirst { existing ->
-                    computeDistanceMeters(
+                    existing.id == candidate.id || computeDistanceMeters(
                         existing.latitude, existing.longitude,
                         candidate.latitude, candidate.longitude
                     ) < 35

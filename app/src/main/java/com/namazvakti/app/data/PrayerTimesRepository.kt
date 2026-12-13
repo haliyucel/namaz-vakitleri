@@ -25,6 +25,7 @@ import java.util.Locale
 class PrayerTimesRepository(context: Context) {
 
     private val cacheDir = File(context.applicationContext.filesDir, "prayer_cache").apply { mkdirs() }
+    private val cacheLock = Any()
 
     /** Synchronous instant lookup: uses cached monthly official data if present, else offline calculator. */
     fun getPrayerDayImmediate(
@@ -95,8 +96,11 @@ class PrayerTimesRepository(context: Context) {
 
         val fetchedJson = fetchMonthFromAladhan(date.year, date.monthValue, location, method)
         if (fetchedJson != null) {
-            writeCachedMonth(date.year, date.monthValue, location, method, fetchedJson)
-            parseDayFromMonthJson(fetchedJson, date, location.timezoneId, method)?.let { return@withContext it }
+            val parsed = parseDayFromMonthJson(fetchedJson, date, location.timezoneId, method)
+            if (parsed != null) {
+                writeCachedMonth(date.year, date.monthValue, location, method, fetchedJson)
+                return@withContext parsed
+            }
         }
 
         getPrayerDayImmediate(date, location, method)
@@ -108,20 +112,32 @@ class PrayerTimesRepository(context: Context) {
         return File(cacheDir, "m${method.aladhanId}_${year}_${month}_${latKey}_${lonKey}.json")
     }
 
-    private fun readCachedMonth(year: Int, month: Int, loc: LocationInfo, method: CalculationMethod): String? {
-        val file = cacheFile(year, month, loc, method)
-        if (!file.exists()) return null
-        return runCatching { file.readText(Charsets.UTF_8) }.getOrNull()
-    }
+    private fun readCachedMonth(year: Int, month: Int, loc: LocationInfo, method: CalculationMethod): String? =
+        synchronized(cacheLock) {
+            val file = cacheFile(year, month, loc, method)
+            if (!file.exists()) return@synchronized null
+            runCatching { file.readText(Charsets.UTF_8) }.getOrNull()
+        }
 
     private fun writeCachedMonth(year: Int, month: Int, loc: LocationInfo, method: CalculationMethod, content: String) {
-        runCatching {
-            // Prune old cache files if more than 20 accumulate
-            val existing = cacheDir.listFiles()?.sortedBy { it.lastModified() } ?: emptyList()
-            if (existing.size > 20) {
-                existing.take(existing.size - 20).forEach { it.delete() }
+        synchronized(cacheLock) {
+            runCatching {
+                val target = cacheFile(year, month, loc, method)
+                val tmp = File(cacheDir, "${target.name}.tmp")
+                tmp.writeText(content, Charsets.UTF_8)
+                if (!tmp.renameTo(target)) {
+                    tmp.copyTo(target, overwrite = true)
+                    tmp.delete()
+                }
+                // Prune old cache files if more than 20 accumulate
+                val existing = cacheDir.listFiles()
+                    ?.filter { it.name.endsWith(".json") }
+                    ?.sortedBy { it.lastModified() }
+                    ?: emptyList()
+                if (existing.size > 20) {
+                    existing.take(existing.size - 20).forEach { it.delete() }
+                }
             }
-            cacheFile(year, month, loc, method).writeText(content, Charsets.UTF_8)
         }
     }
 
@@ -201,11 +217,14 @@ class PrayerTimesRepository(context: Context) {
     }.getOrNull()
 
     private fun parseHhMm(raw: String): LocalTime {
-        // Strips suffixes like "06:24 (+03)" -> "06:24"
+        // Strips suffixes like "06:24 (+03)" -> "06:24"; throws on malformed input so offline fallback activates
         val clean = raw.trim().substringBefore(" ")
         val parts = clean.split(":")
-        val h = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 0
-        val m = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+        val h = parts.getOrNull(0)?.toIntOrNull()
+            ?: throw IllegalArgumentException("Invalid hour in '$raw'")
+        val m = parts.getOrNull(1)?.toIntOrNull()
+            ?: throw IllegalArgumentException("Invalid minute in '$raw'")
+        require(h in 0..23 && m in 0..59) { "Out-of-range time '$raw'" }
         return LocalTime.of(h, m)
     }
 }

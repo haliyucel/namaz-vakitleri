@@ -65,6 +65,9 @@ object AutoSilentManager {
         if (active && restoreAt > System.currentTimeMillis()) {
             _status.value = AutoSilentStatus(true, prayer, restoreAt)
         } else {
+            if (active) {
+                prefs.edit().putBoolean(KEY_ACTIVE, false).putLong(KEY_RESTORE_AT, 0L).apply()
+            }
             _status.value = AutoSilentStatus(false)
         }
     }
@@ -103,7 +106,8 @@ object AutoSilentManager {
         val hasFullSilentPerm = hasSilentModePermission(appCtx)
 
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val alreadyActive = prefs.getBoolean(KEY_ACTIVE, false)
+        val alreadyActive = prefs.getBoolean(KEY_ACTIVE, false) &&
+            prefs.getLong(KEY_RESTORE_AT, 0L) > System.currentTimeMillis()
 
         val prevRinger = if (alreadyActive) {
             prefs.getInt(KEY_PREV_RINGER, AudioManager.RINGER_MODE_NORMAL)
@@ -142,13 +146,13 @@ object AutoSilentManager {
             applied = (am.ringerMode == AudioManager.RINGER_MODE_SILENT)
         }
 
-        if (!applied) {
-            // Fallback: mute streams & switch to vibrate if full silent permission not granted
+        if (!applied && !hasFullSilentPerm) {
+            // Fallback: switch to vibrate only when full silent (policy) permission is not granted;
+            // when hasFullSilentPerm == true, return false so AutoSilentService retries RINGER_MODE_SILENT.
             usedFallbackMute = true
-            runCatching { am.setStreamVolume(AudioManager.STREAM_RING, 0, 0) }
-            runCatching { am.setStreamVolume(AudioManager.STREAM_NOTIFICATION, 0, 0) }
-            runCatching { am.setStreamVolume(AudioManager.STREAM_SYSTEM, 0, 0) }
-            runCatching { am.ringerMode = AudioManager.RINGER_MODE_VIBRATE }
+            if (am.ringerMode != AudioManager.RINGER_MODE_VIBRATE) {
+                runCatching { am.ringerMode = AudioManager.RINGER_MODE_VIBRATE }
+            }
             applied = (am.ringerMode != AudioManager.RINGER_MODE_NORMAL)
         }
 
@@ -175,7 +179,6 @@ object AutoSilentManager {
 
         PrayerAlarmScheduler.scheduleRestoreSound(appCtx, restoreAt)
         OngoingPrayerNotificationHelper.update(appCtx)
-        LiveUpdateNowBarHelper.update(appCtx)
         if (postStandaloneNotification) {
             showOngoingSilentNotification(appCtx, prayerName, restoreAt)
         }
@@ -227,7 +230,8 @@ object AutoSilentManager {
                 plan.ringVolume?.let { target ->
                     val max = am.getStreamMaxVolume(AudioManager.STREAM_RING).coerceAtLeast(1)
                     val clamped = target.coerceIn(0, max)
-                    if (am.getStreamVolume(AudioManager.STREAM_RING) != clamped) {
+                    // Setting STREAM_RING to 0 would force AudioService out of RINGER_MODE_NORMAL
+                    if (clamped > 0 && am.getStreamVolume(AudioManager.STREAM_RING) != clamped) {
                         runCatching { am.setStreamVolume(AudioManager.STREAM_RING, clamped, 0) }
                     }
                 }
@@ -251,7 +255,6 @@ object AutoSilentManager {
 
         // Do NOT post an extra "Sesli Moda Geçildi" notification to avoid notification clutter.
         OngoingPrayerNotificationHelper.update(appCtx)
-        LiveUpdateNowBarHelper.update(appCtx)
         return restored
     }
 
@@ -294,7 +297,11 @@ object AutoSilentManager {
         val prayer = prefs.getString(KEY_PRAYER_NAME, "Namaz") ?: "Namaz"
         val remainingSec = ((restoreAt - System.currentTimeMillis()) / 1000L)
         if (remainingSec <= 0L) {
-            restoreSoundMode(context, restoreAlwaysLoud, isManual = false)
+            // Apply direct restore (avoids Android 12–16 background mediaPlayback FGS restriction on BOOT/TIME_SET)
+            val ok = applyRestoreSoundNow(context, restoreAlwaysLoud, isManual = false)
+            if (!ok) {
+                PrayerAlarmScheduler.scheduleRestoreSound(context, System.currentTimeMillis() + 1_500L)
+            }
         } else {
             _status.value = AutoSilentStatus(true, prayer, restoreAt)
             PrayerAlarmScheduler.scheduleRestoreSound(context, restoreAt)

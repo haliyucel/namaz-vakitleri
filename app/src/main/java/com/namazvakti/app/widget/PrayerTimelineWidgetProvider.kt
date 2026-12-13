@@ -127,7 +127,10 @@ class PrayerTimelineWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_prayer_timeline)
             views.setImageViewBitmap(
                 R.id.tw_badge,
-                StatusBarCountdownIcon.createColoredCrescentBadgeBitmap(remMinCeil)
+                StatusBarCountdownIcon.createColoredCrescentBadgeBitmap(
+                    remainingMinutes = remMinCeil,
+                    colorOverride = if (activeKerahat != null) StatusBarCountdownIcon.COLOR_ORANGE else null
+                )
             )
             views.setImageViewBitmap(
                 R.id.tw_progress,

@@ -1,6 +1,7 @@
 package com.namazvakti.app.alarm
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -22,6 +23,7 @@ import com.namazvakti.app.widget.PrayerWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
@@ -36,16 +38,20 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
         val wakeLock = runCatching {
             pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "NamazVakitleri:AlarmWake")
-                ?.apply { acquire(6_000L) }
+                ?.apply {
+                    setReferenceCounted(false)
+                    acquire(10_000L)
+                }
         }.getOrNull()
+        var wakeLockTransferred = false
 
         try {
             when (action) {
                 Intent.ACTION_BOOT_COMPLETED,
-                Intent.ACTION_LOCKED_BOOT_COMPLETED,
                 Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED,
                 Intent.ACTION_MY_PACKAGE_REPLACED,
+                AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
                 ACTION_RESCHEDULE_DAILY -> {
                     NotificationChannels.createAll(context)
                     AutoSilentManager.handleBootRecovery(context, settings.restoreAlwaysLoud)
@@ -54,15 +60,21 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     if (action == Intent.ACTION_TIMEZONE_CHANGED && settings.autoLocationUpdateEnabled) {
                         val appCtx = context.applicationContext
                         val pending = goAsync()
+                        wakeLockTransferred = true
                         CoroutineScope(Dispatchers.IO).launch {
                             try {
-                                AutoLocationManager.checkAndUpdateIfMoved(
-                                    context = appCtx,
-                                    allowNetworkFallback = true,
-                                    ignoreCooldown = true,
-                                    postNotification = true
-                                )
+                                withTimeoutOrNull(8_000L) {
+                                    AutoLocationManager.checkAndUpdateIfMoved(
+                                        context = appCtx,
+                                        allowNetworkFallback = true,
+                                        ignoreCooldown = true,
+                                        postNotification = true
+                                    )
+                                }
                             } finally {
+                                runCatching {
+                                    if (wakeLock?.isHeld == true) wakeLock.release()
+                                }
                                 runCatching { pending.finish() }
                             }
                         }
@@ -137,35 +149,38 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 }
 
                 ACTION_KERAHAT_START -> {
-                    val kerahatName = intent.getStringExtra(EXTRA_KERAHAT_TYPE) ?: return
-                    val kerahat = KerahatType.entries.firstOrNull { it.name == kerahatName } ?: return
-                    val rangeText = intent.getStringExtra(EXTRA_PRAYER_TIME_TEXT) ?: ""
-                    val endText = intent.getStringExtra(EXTRA_KERAHAT_END_TEXT) ?: ""
-                    val targetMillis = intent.getLongExtra(EXTRA_TARGET_TIME_MILLIS, 0L)
-                    if (targetMillis > 0L) {
-                        val subtitle = if (endText.isNotEmpty()) {
-                            "Çıkış: $endText ($rangeText)"
+                    val silentRefreshOnly = intent.getBooleanExtra(EXTRA_SILENT_REFRESH_ONLY, false)
+                    if (!silentRefreshOnly) {
+                        val kerahatName = intent.getStringExtra(EXTRA_KERAHAT_TYPE) ?: return
+                        val kerahat = KerahatType.entries.firstOrNull { it.name == kerahatName } ?: return
+                        val rangeText = intent.getStringExtra(EXTRA_PRAYER_TIME_TEXT) ?: ""
+                        val endText = intent.getStringExtra(EXTRA_KERAHAT_END_TEXT) ?: ""
+                        val targetMillis = intent.getLongExtra(EXTRA_TARGET_TIME_MILLIS, 0L)
+                        if (targetMillis > 0L) {
+                            val subtitle = if (endText.isNotEmpty()) {
+                                "Çıkış: $endText ($rangeText)"
+                            } else {
+                                rangeText
+                            }
+                            CountdownNotificationHelper.postCountdownNotification(
+                                context = context,
+                                id = CountdownNotificationHelper.kerahatId(kerahat),
+                                badge = "KERAHAT VAKTİ",
+                                title = "${kerahat.title} Başladı",
+                                subtitle = subtitle,
+                                detail = "${kerahat.fiqhNote} ($rangeText)",
+                                targetWallMillis = targetMillis,
+                                style = CountdownNotificationStyle.KERAHAT,
+                                enableFullScreen = settings.fullScreenWarningEnabled
+                            )
                         } else {
-                            rangeText
+                            postWarningNotification(
+                                context = context,
+                                id = CountdownNotificationHelper.kerahatId(kerahat),
+                                title = "${kerahat.title} Başladı ($rangeText)",
+                                message = kerahat.fiqhNote
+                            )
                         }
-                        CountdownNotificationHelper.postCountdownNotification(
-                            context = context,
-                            id = CountdownNotificationHelper.kerahatId(kerahat),
-                            badge = "KERAHAT VAKTİ",
-                            title = "${kerahat.title} Başladı",
-                            subtitle = subtitle,
-                            detail = "${kerahat.fiqhNote} ($rangeText)",
-                            targetWallMillis = targetMillis,
-                            style = CountdownNotificationStyle.KERAHAT,
-                            enableFullScreen = settings.fullScreenWarningEnabled
-                        )
-                    } else {
-                        postWarningNotification(
-                            context = context,
-                            id = CountdownNotificationHelper.kerahatId(kerahat),
-                            title = "${kerahat.title} Başladı ($rangeText)",
-                            message = kerahat.fiqhNote
-                        )
                     }
                 }
 
@@ -282,7 +297,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     val silentRefreshOnly = intent.getBooleanExtra(EXTRA_SILENT_REFRESH_ONLY, false)
 
                     if (silentRefreshOnly) {
-                        PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
+                        // Widget & notification bar refresh handled below; avoid rescheduleAll() cancelling simultaneous alarms (e.g. Sabah Kerahat at Güneş)
                     } else if (deferSabahAdhan && prayer == PrayerType.IMSAK) {
                         val sabahTimeText = intent.getStringExtra(EXTRA_SABAH_ADHAN_TIME_TEXT) ?: ""
                         if (settings.hasAnyPreWarningFor(PrayerType.IMSAK) || settings.sahurAlarmEnabled) {
@@ -295,7 +310,6 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                                 timeoutAfterMillis = 20L * 60_000L
                             )
                         }
-                        PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
                     } else {
                         // Clear pre-prayer & ending kerahat countdown notifications immediately on prayer arrival
                         CountdownNotificationHelper.cancelPrayerCountdown(context, prayer)
@@ -322,7 +336,6 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         // 2. Optional Adhan recitation for this prayer
                         val adhanStarted = if (settings.adhanEnabled && prayer.hasAdhan && prayer in settings.adhanEnabledPrayers) {
                             AdhanPlaybackService.start(context, prayer, isPreview = false)
-                            true
                         } else false
 
                         // 3. Avoid duplicate notifications when Auto-Silent or Adhan already shows one;
@@ -338,18 +351,13 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         } else if (silenced) {
                             NotificationManagerCompat.from(context).cancel(PRAYER_ARRIVAL_NOTIF_ID)
                         }
-
-                        // Keep alarms fresh for next days
-                        PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
                     }
                 }
 
                 ACTION_SABAH_ADHAN -> {
                     val timeText = intent.getStringExtra(EXTRA_PRAYER_TIME_TEXT) ?: ""
                     val silentRefreshOnly = intent.getBooleanExtra(EXTRA_SILENT_REFRESH_ONLY, false)
-                    if (silentRefreshOnly) {
-                        PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
-                    } else {
+                    if (!silentRefreshOnly) {
                         CountdownNotificationHelper.cancelPrayerCountdown(context, PrayerType.IMSAK)
 
                         val silentMinutes = settings.silentDurationFor(PrayerType.IMSAK)
@@ -363,7 +371,6 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
 
                         val adhanStarted = if (settings.adhanEnabled && PrayerType.IMSAK in settings.adhanEnabledPrayers) {
                             AdhanPlaybackService.start(context, PrayerType.IMSAK, isPreview = false)
-                            true
                         } else false
 
                         if (!adhanStarted && !silenced) {
@@ -377,8 +384,6 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         } else if (silenced) {
                             NotificationManagerCompat.from(context).cancel(PRAYER_ARRIVAL_NOTIF_ID)
                         }
-
-                        PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
                     }
                 }
 
@@ -422,10 +427,10 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             // Update Home Screen Widget & Persistent Prayer Bar when prayer/kerahat/silent/date/time changes
             if (action in setOf(
                     Intent.ACTION_BOOT_COMPLETED,
-                    Intent.ACTION_LOCKED_BOOT_COMPLETED,
                     Intent.ACTION_TIME_CHANGED,
                     Intent.ACTION_TIMEZONE_CHANGED,
                     Intent.ACTION_MY_PACKAGE_REPLACED,
+                    AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
                     ACTION_RESCHEDULE_DAILY,
                     ACTION_PRAYER_TIME,
                     ACTION_SABAH_ADHAN,
@@ -440,8 +445,10 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 OngoingPrayerNotificationHelper.update(context)
             }
         } finally {
-            runCatching {
-                if (wakeLock?.isHeld == true) wakeLock.release()
+            if (!wakeLockTransferred) {
+                runCatching {
+                    if (wakeLock?.isHeld == true) wakeLock.release()
+                }
             }
         }
     }

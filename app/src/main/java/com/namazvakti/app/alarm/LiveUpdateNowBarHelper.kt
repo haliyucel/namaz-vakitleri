@@ -118,11 +118,19 @@ object LiveUpdateNowBarHelper {
 
         val activeKerahat = if (previewMinutesOverride == null) KerahatCalculator.findActiveWindow(today, nowZdt) else null
         val targetZdt = activeKerahat?.endZdt ?: nextZdt
-        val (realRemMin, nextTickMillis) = StatusBarCountdownIcon.computeMinuteAndNextTick(
-            nowMillis = System.currentTimeMillis(),
-            targetMillis = targetZdt.toInstant().toEpochMilli()
+        val nowWallMillis = System.currentTimeMillis()
+        val targetWallMillis = targetZdt.toInstant().toEpochMilli()
+        val (realRemMin, computedNextTick) = StatusBarCountdownIcon.computeMinuteAndNextTick(
+            nowMillis = nowWallMillis,
+            targetMillis = targetWallMillis
         )
         if (previewMinutesOverride == null) {
+            // While >60 min remain, refresh every 15 min so static compact text ("3s 45d") never freezes for hours
+            val nextTickMillis = if (realRemMin > StatusBarCountdownIcon.MAX_COUNTDOWN_MINUTES && computedNextTick != null) {
+                minOf(computedNextTick, nowWallMillis + 15L * 60_000L)
+            } else {
+                computedNextTick
+            }
             if (nextTickMillis != null) {
                 PrayerAlarmScheduler.scheduleStatusBarTick(appCtx, nextTickMillis)
             } else {
@@ -189,6 +197,11 @@ object LiveUpdateNowBarHelper {
             putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true)
         }
 
+        val effectiveTargetMillis = if (previewMinutesOverride != null) {
+            nowWallMillis + previewMinutesOverride * 60_000L
+        } else {
+            targetWallMillis
+        }
         val builder = Notification.Builder(appCtx, NotificationChannels.CHANNEL_LIVE_UPDATES)
             .setContentTitle(title)
             .setContentText(body)
@@ -196,11 +209,14 @@ object LiveUpdateNowBarHelper {
             .setColor(stageColor)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setShowWhen(false)
+            .setWhen(effectiveTargetMillis)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_PROGRESS)
             .setStyle(progressStyle)
-            .setExtras(extras)
+            .addExtras(extras)
             .setContentIntent(openPi)
             .setDeleteIntent(deleteRestorePi)
 

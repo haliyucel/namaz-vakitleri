@@ -24,7 +24,20 @@ object UpdateVersionComparator {
             val c = current.getOrElse(i) { 0 }
             if (r != c) return r > c
         }
-        return false
+        val remotePre = prereleaseTag(remoteTag)
+        val currentPre = prereleaseTag(currentVersion)
+        return when {
+            remotePre == null && currentPre != null -> true   // Stable release upgrades matching prerelease
+            remotePre != null && currentPre == null -> false  // Prerelease never downgrades stable
+            remotePre != null && currentPre != null -> remotePre > currentPre
+            else -> false
+        }
+    }
+
+    private fun prereleaseTag(raw: String): String? {
+        val noBuild = raw.trim().substringBefore("+")
+        val dash = noBuild.indexOf('-')
+        return if (dash >= 0 && dash + 1 < noBuild.length) noBuild.substring(dash + 1) else null
     }
 
     fun normalizeDisplayTag(raw: String): String {

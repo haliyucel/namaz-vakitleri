@@ -79,6 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.namazvakti.app.BuildConfig
 import com.namazvakti.app.alarm.LiveUpdateNowBarHelper
@@ -165,7 +166,17 @@ fun SettingsScreen(
                     subtitle = "Ezan vaktine 15 dk kala uyarır ve bildirimde vakte kadar geri sayar",
                     checked = settings.warn15MinEnabled,
                     onCheckedChange = { enabled ->
-                        onUpdateSettings { it.copy(warn15MinEnabled = enabled) }
+                        onUpdateSettings { s ->
+                            val nextSet = if (enabled && s.warn15EnabledPrayers.isEmpty()) {
+                                PrayerType.entries.toSet()
+                            } else s.warn15EnabledPrayers
+                            s.copy(
+                                warn15MinEnabled = enabled,
+                                warn15EnabledPrayers = nextSet,
+                                alertEnabledPrayers = (if (enabled) nextSet else emptySet()) +
+                                    (if (s.warn5MinEnabled) s.warn5EnabledPrayers else emptySet())
+                            )
+                        }
                     }
                 )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -174,7 +185,17 @@ fun SettingsScreen(
                     subtitle = "Ezan vaktine 5 dk kala son uyarıyı verir ve bildirimde geri sayar",
                     checked = settings.warn5MinEnabled,
                     onCheckedChange = { enabled ->
-                        onUpdateSettings { it.copy(warn5MinEnabled = enabled) }
+                        onUpdateSettings { s ->
+                            val nextSet = if (enabled && s.warn5EnabledPrayers.isEmpty()) {
+                                PrayerType.entries.toSet()
+                            } else s.warn5EnabledPrayers
+                            s.copy(
+                                warn5MinEnabled = enabled,
+                                warn5EnabledPrayers = nextSet,
+                                alertEnabledPrayers = (if (s.warn15MinEnabled) s.warn15EnabledPrayers else emptySet()) +
+                                    (if (enabled) nextSet else emptySet())
+                            )
+                        }
                     }
                 )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -311,6 +332,8 @@ fun SettingsScreen(
                             onUpdateSettings { s ->
                                 if (allEnabled) {
                                     s.copy(
+                                        warn15MinEnabled = false,
+                                        warn5MinEnabled = false,
                                         warn15EnabledPrayers = emptySet(),
                                         warn5EnabledPrayers = emptySet(),
                                         alertEnabledPrayers = emptySet()
@@ -454,7 +477,8 @@ fun SettingsScreen(
                             onUpdateSettings { it.copy(sabahAdhanMode = SabahAdhanMode.AFTER_IMSAK) }
                         },
                         shape = SegmentedButtonDefaults.itemShape(0, 2),
-                        label = { Text("İmsak'tan +dk", maxLines = 1) }
+                        icon = {},
+                        label = { Text("İmsak'tan +dk", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
                     SegmentedButton(
                         selected = settings.sabahAdhanMode == SabahAdhanMode.DIYANET_BEFORE_SUNRISE,
@@ -462,7 +486,8 @@ fun SettingsScreen(
                             onUpdateSettings { it.copy(sabahAdhanMode = SabahAdhanMode.DIYANET_BEFORE_SUNRISE) }
                         },
                         shape = SegmentedButtonDefaults.itemShape(1, 2),
-                        label = { Text("Güneş'ten 1 sa önce", maxLines = 1) }
+                        icon = {},
+                        label = { Text("Güneş'ten 1 sa önce", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
                 }
 
@@ -804,6 +829,10 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                onUpdateSettings { it.copy(calculationMethod = method) }
+                            }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -988,7 +1017,8 @@ fun SettingsScreen(
                                         }
                                     },
                                     shape = SegmentedButtonDefaults.itemShape(idx, PrayerBarStyle.entries.size),
-                                    label = { Text(style.label, maxLines = 1) }
+                                    icon = {},
+                                    label = { Text(style.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                 )
                             }
                         }
@@ -1010,7 +1040,8 @@ fun SettingsScreen(
                                         onUpdateSettings { it.copy(notificationBarTheme = theme) }
                                     },
                                     shape = SegmentedButtonDefaults.itemShape(idx, NotificationBarTheme.entries.size),
-                                    label = { Text(theme.label, maxLines = 1) }
+                                    icon = {},
+                                    label = { Text(theme.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                 )
                             }
                         }
@@ -1495,7 +1526,10 @@ private fun FeedbackRequestDialog(
         onDismissRequest = onDismiss,
         title = { Text("Öneri / İstek Gönder", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "İsteğiniz ${ReleaseNotesData.DEVELOPER_NAME} (${ReleaseNotesData.DEVELOPER_EMAIL}) adresine hazır e-posta olarak açılır.",
                     style = MaterialTheme.typography.bodySmall,
@@ -1581,7 +1615,7 @@ private fun sendFeedbackEmail(
     }
 
     val mailtoUri = Uri.parse(
-        "mailto:${Uri.encode(ReleaseNotesData.DEVELOPER_EMAIL)}" +
+        "mailto:${ReleaseNotesData.DEVELOPER_EMAIL}" +
             "?subject=${Uri.encode(subject)}" +
             "&body=${Uri.encode(body)}"
     )
@@ -1634,7 +1668,10 @@ private fun SabahDelayPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sabah Ezanı Gecikmesi", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "İmsak ($todayImsakText) vaktinden kaç dakika sonra sabah ezanı okunacağını seçin.",
                     style = MaterialTheme.typography.bodySmall,
@@ -1794,7 +1831,10 @@ private fun SilentDurationPickerDialog(
             Text(text = title, fontWeight = FontWeight.Bold)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = note,
                     style = MaterialTheme.typography.bodySmall,
@@ -1826,13 +1866,13 @@ private fun SilentDurationPickerDialog(
                     }
                 }
                 Slider(
-                    value = minutes.coerceIn(5, 120).toFloat(),
+                    value = minutes.coerceIn(AppSettings.MIN_SILENT_MINUTES, AppSettings.MAX_SILENT_MINUTES).toFloat(),
                     onValueChange = { v ->
                         val rounded = (v / 5f).roundToInt() * 5
-                        minutes = rounded.coerceIn(5, 120)
+                        minutes = rounded.coerceIn(AppSettings.MIN_SILENT_MINUTES, AppSettings.MAX_SILENT_MINUTES)
                     },
-                    valueRange = 5f..120f,
-                    steps = 22
+                    valueRange = AppSettings.MIN_SILENT_MINUTES.toFloat()..AppSettings.MAX_SILENT_MINUTES.toFloat(),
+                    steps = ((AppSettings.MAX_SILENT_MINUTES - AppSettings.MIN_SILENT_MINUTES) / 5) - 1
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

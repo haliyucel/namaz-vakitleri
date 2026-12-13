@@ -82,24 +82,26 @@ data class AppSettings(
         isWarn15EnabledFor(prayer) || isWarn5EnabledFor(prayer)
 
     fun withWarn15ForPrayer(prayer: PrayerType, enabled: Boolean): AppSettings {
-        val nextSet = warn15EnabledPrayers.toMutableSet().apply {
-            if (enabled) add(prayer) else remove(prayer)
-        }
+        val base = if (enabled && !warn15MinEnabled) mutableSetOf() else warn15EnabledPrayers.toMutableSet()
+        if (enabled) base.add(prayer) else base.remove(prayer)
+        val masterOn = if (enabled) true else base.isNotEmpty()
         return copy(
-            warn15MinEnabled = if (enabled) true else warn15MinEnabled,
-            warn15EnabledPrayers = nextSet,
-            alertEnabledPrayers = nextSet + warn5EnabledPrayers
+            warn15MinEnabled = masterOn,
+            warn15EnabledPrayers = base,
+            alertEnabledPrayers = (if (masterOn) base else emptySet()) +
+                (if (warn5MinEnabled) warn5EnabledPrayers else emptySet())
         )
     }
 
     fun withWarn5ForPrayer(prayer: PrayerType, enabled: Boolean): AppSettings {
-        val nextSet = warn5EnabledPrayers.toMutableSet().apply {
-            if (enabled) add(prayer) else remove(prayer)
-        }
+        val base = if (enabled && !warn5MinEnabled) mutableSetOf() else warn5EnabledPrayers.toMutableSet()
+        if (enabled) base.add(prayer) else base.remove(prayer)
+        val masterOn = if (enabled) true else base.isNotEmpty()
         return copy(
-            warn5MinEnabled = if (enabled) true else warn5MinEnabled,
-            warn5EnabledPrayers = nextSet,
-            alertEnabledPrayers = warn15EnabledPrayers + nextSet
+            warn5MinEnabled = masterOn,
+            warn5EnabledPrayers = base,
+            alertEnabledPrayers = (if (warn15MinEnabled) warn15EnabledPrayers else emptySet()) +
+                (if (masterOn) base else emptySet())
         )
     }
 

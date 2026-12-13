@@ -40,6 +40,31 @@ object ZekatCalculator {
     const val SILVER_NISAP_GRAMS = 561.2
     const val ZEKAT_RATE = 0.025
 
+    private val TURKISH_THOUSANDS_REGEX = Regex("^\\d{1,3}(\\.\\d{3})+$")
+
+    /**
+     * Parses Turkish-formatted monetary / weight strings safely:
+     * - "300.000" -> 300000.0 (thousands dot)
+     * - "300.000,50" -> 300000.5 (thousands dot + decimal comma)
+     * - "80,18" or "80.18" -> 80.18
+     */
+    fun parseTurkishAmount(raw: String): Double {
+        val cleaned = raw.trim().replace(" ", "")
+        if (cleaned.isBlank()) return 0.0
+        val normalized = when {
+            cleaned.contains(',') -> {
+                val lastComma = cleaned.lastIndexOf(',')
+                val intPart = cleaned.substring(0, lastComma).replace(".", "").replace(",", "")
+                val fracPart = cleaned.substring(lastComma + 1).replace(".", "").replace(",", "")
+                if (fracPart.isEmpty()) intPart else "$intPart.$fracPart"
+            }
+            TURKISH_THOUSANDS_REGEX.matches(cleaned) -> cleaned.replace(".", "")
+            cleaned.count { it == '.' } > 1 -> cleaned.replace(".", "")
+            else -> cleaned
+        }
+        return normalized.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+    }
+
     fun calculate(input: ZekatInput): ZekatResult {
         val goldValue = input.goldGrams.coerceAtLeast(0.0) * input.goldPricePerGram.coerceAtLeast(0.0)
         val silverValue = input.silverGrams.coerceAtLeast(0.0) * input.silverPricePerGram.coerceAtLeast(0.0)

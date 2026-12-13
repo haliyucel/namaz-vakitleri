@@ -62,9 +62,11 @@ class NamazApp : Application() {
     private fun registerLiveRefreshReceiver() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (!settingsRepository.current().persistentPrayerBarEnabled) return
+                val barOn = settingsRepository.current().persistentPrayerBarEnabled
                 runCatching {
-                    OngoingPrayerNotificationHelper.update(context)
+                    if (barOn) {
+                        OngoingPrayerNotificationHelper.update(context)
+                    }
                     PrayerTimelineWidgetProvider.updateAll(context)
                 }
             }

@@ -191,8 +191,7 @@ fun LocationScreen(
                         )
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(gpsResult.nearbyOptions) { option ->
-                                val isSelected = option.district.equals(currentLocation.district, ignoreCase = true) &&
-                                    option.province.equals(currentLocation.province, ignoreCase = true)
+                                val isSelected = isSameLocation(option, currentLocation)
                                 FilterChip(
                                     selected = isSelected,
                                     onClick = { onSelectLocation(option) },
@@ -461,7 +460,9 @@ private fun LocationListItem(
     }
 }
 
+private val TR_LOCALE = java.util.Locale("tr", "TR")
+
 private fun isSameLocation(a: LocationInfo, b: LocationInfo): Boolean =
-    a.province.equals(b.province, ignoreCase = true) &&
-        a.district.equals(b.district, ignoreCase = true) &&
+    a.province.lowercase(TR_LOCALE) == b.province.lowercase(TR_LOCALE) &&
+        a.district.lowercase(TR_LOCALE) == b.district.lowercase(TR_LOCALE) &&
         a.countryCode.equals(b.countryCode, ignoreCase = true)

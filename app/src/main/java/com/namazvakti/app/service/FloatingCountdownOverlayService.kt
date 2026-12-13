@@ -15,11 +15,13 @@ import android.net.Uri
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import androidx.core.content.ContextCompat
 import com.namazvakti.app.MainActivity
 import com.namazvakti.app.NamazApp
 import com.namazvakti.app.alarm.StatusBarCountdownIcon
@@ -75,12 +77,15 @@ class FloatingCountdownOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+        isScreenOn = (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
-        runCatching { registerReceiver(screenReceiver, filter) }
+        runCatching {
+            ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -96,10 +101,10 @@ class FloatingCountdownOverlayService : Service() {
 
         val app = applicationContext as? NamazApp
         val settings = app?.settingsRepository?.current()
-        val hasPreviewExtra = intent?.hasExtra(EXTRA_PREVIEW_MINUTES) == true
-        if (hasPreviewExtra) {
-            val v = intent!!.getIntExtra(EXTRA_PREVIEW_MINUTES, -1)
-            previewMinutesOverride = if (v > 0) v else null
+        val previewExtra = intent?.takeIf { it.hasExtra(EXTRA_PREVIEW_MINUTES) }
+            ?.getIntExtra(EXTRA_PREVIEW_MINUTES, -1)
+        if (previewExtra != null) {
+            previewMinutesOverride = if (previewExtra > 0) previewExtra else null
         }
 
         if (settings != null && !settings.floatingBadgeEnabled && previewMinutesOverride == null) {
@@ -118,8 +123,11 @@ class FloatingCountdownOverlayService : Service() {
         val wm = windowManager ?: return
         val density = resources.displayMetrics.density
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val savedX = prefs.getInt(KEY_POS_X, (14 * density).toInt())
-        val savedY = prefs.getInt(KEY_POS_Y, (40 * density).toInt())
+        val dm = resources.displayMetrics
+        val maxInitX = (dm.widthPixels - (84 * density).toInt()).coerceAtLeast(0)
+        val maxInitY = (dm.heightPixels - (48 * density).toInt()).coerceAtLeast(0)
+        val savedX = prefs.getInt(KEY_POS_X, (14 * density).toInt()).coerceIn(0, maxInitX)
+        val savedY = prefs.getInt(KEY_POS_Y, (40 * density).toInt()).coerceIn(0, maxInitY)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -156,8 +164,11 @@ class FloatingCountdownOverlayService : Service() {
                         val dy = (event.rawY - startRawY).toInt()
                         if (abs(dx) > 8 || abs(dy) > 8) moved = true
                         if (moved) {
-                            params.x = (startX + dx).coerceAtLeast(0)
-                            params.y = (startY + dy).coerceAtLeast(0)
+                            val currentDm = resources.displayMetrics
+                            val maxX = (currentDm.widthPixels - v.width).coerceAtLeast(0)
+                            val maxY = (currentDm.heightPixels - v.height).coerceAtLeast(0)
+                            params.x = (startX + dx).coerceIn(0, maxX)
+                            params.y = (startY + dy).coerceIn(0, maxY)
                             runCatching { wm.updateViewLayout(v, params) }
                         }
                         return true

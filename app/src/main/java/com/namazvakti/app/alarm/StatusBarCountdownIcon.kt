@@ -64,7 +64,8 @@ object StatusBarCountdownIcon {
      */
     fun computeMinuteAndNextTick(nowMillis: Long, targetMillis: Long): Pair<Int, Long?> {
         val remMs = targetMillis - nowMillis
-        if (remMs <= 1_000L) return 0 to null
+        if (remMs <= 0L) return 0 to null
+        if (remMs <= 1_000L) return 1 to (targetMillis + 500L)
         val wholeMin = remMs / 60_000L
         val display = wholeMin.toInt().coerceAtLeast(1)
         val nextTick = when {
@@ -113,8 +114,12 @@ object StatusBarCountdownIcon {
      * - 1..60 min: Green -> Gold -> Orange -> Red with exact minute number
      * - > 60 min: Deep Emerald with remaining hours (e.g. "3s")
      */
-    fun createColoredCrescentBadgeBitmap(remainingMinutes: Int): Bitmap {
-        val color = stageColor(remainingMinutes)
+    fun createColoredCrescentBadgeBitmap(
+        remainingMinutes: Int,
+        colorOverride: Int? = null
+    ): Bitmap {
+        val safeMinutes = remainingMinutes.coerceAtLeast(1)
+        val color = colorOverride ?: stageColor(safeMinutes)
         val size = 96
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -142,10 +147,10 @@ object StatusBarCountdownIcon {
         canvas.drawPath(buildCrescentPath(size.toFloat()), crescentPaint)
         canvas.restore()
 
-        val label = if (remainingMinutes in 1..MAX_COUNTDOWN_MINUTES) {
-            remainingMinutes.toString()
+        val label = if (safeMinutes in 1..MAX_COUNTDOWN_MINUTES) {
+            safeMinutes.toString()
         } else {
-            val h = (remainingMinutes / 60).coerceAtLeast(1)
+            val h = (safeMinutes / 60).coerceAtLeast(1)
             "${h}s"
         }
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

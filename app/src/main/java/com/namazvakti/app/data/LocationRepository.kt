@@ -37,44 +37,50 @@ data class GpsDetectionResult(
 class LocationRepository(private val context: Context) {
 
     private val trLocale = Locale("tr", "TR")
-    private val trCollator: Collator = Collator.getInstance(trLocale).apply {
-        strength = Collator.PRIMARY
-    }
 
+    @Volatile
     private var cachedTurkeyDistricts: List<LocationInfo>? = null
 
     fun getTurkeyDistricts(): List<LocationInfo> {
         cachedTurkeyDistricts?.let { return it }
-        val list = mutableListOf<LocationInfo>()
-        runCatching {
-            val raw = context.assets.open("turkey_districts.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val arr = JSONArray(raw)
-            for (i in 0 until arr.length()) {
-                val obj = arr.getJSONObject(i)
-                val il = obj.getString("il").trim()
-                val ilce = obj.getString("ilce").trim()
-                val lat = obj.getString("lat").toDoubleOrNull() ?: continue
-                val lon = obj.getString("lon").toDoubleOrNull() ?: continue
-                list.add(
-                    LocationInfo(
-                        country = "Türkiye",
-                        countryCode = "TR",
-                        province = il,
-                        district = ilce,
-                        latitude = lat,
-                        longitude = lon,
-                        timezoneId = "Europe/Istanbul",
-                        isGpsDetected = false
+        return synchronized(this) {
+            cachedTurkeyDistricts?.let { return@synchronized it }
+            val list = mutableListOf<LocationInfo>()
+            runCatching {
+                val raw = context.assets.open("turkey_districts.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val arr = JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val il = obj.getString("il").trim()
+                    val ilce = obj.getString("ilce").trim()
+                    val lat = obj.getString("lat").toDoubleOrNull() ?: continue
+                    val lon = obj.getString("lon").toDoubleOrNull() ?: continue
+                    list.add(
+                        LocationInfo(
+                            country = "Türkiye",
+                            countryCode = "TR",
+                            province = il,
+                            district = ilce,
+                            latitude = lat,
+                            longitude = lon,
+                            timezoneId = "Europe/Istanbul",
+                            isGpsDetected = false
+                        )
                     )
-                )
+                }
             }
+            val localCollator = Collator.getInstance(trLocale).apply {
+                strength = Collator.PRIMARY
+            }
+            val sorted = list.sortedWith { a, b ->
+                val cmp = localCollator.compare(a.province, b.province)
+                if (cmp != 0) cmp else localCollator.compare(a.district, b.district)
+            }
+            if (sorted.isNotEmpty()) {
+                cachedTurkeyDistricts = sorted
+            }
+            sorted
         }
-        val sorted = list.sortedWith { a, b ->
-            val cmp = trCollator.compare(a.province, b.province)
-            if (cmp != 0) cmp else trCollator.compare(a.district, b.district)
-        }
-        cachedTurkeyDistricts = sorted
-        return sorted
     }
 
     fun getTurkeyProvinces(): List<String> =
@@ -539,9 +545,10 @@ class LocationRepository(private val context: Context) {
     private fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val dLat = Math.toRadians(lat2 - lat1)
         val dLon = Math.toRadians(lon2 - lon1)
-        val a = sin(dLat / 2.0).pow(2) +
-            cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2.0).pow(2)
-        return 6371.0088 * 2.0 * atan2(sqrt(a), sqrt(1.0 - a))
+        val a = (sin(dLat / 2.0).pow(2) +
+            cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2.0).pow(2))
+            .coerceIn(0.0, 1.0)
+        return 6371.0088 * 2.0 * atan2(sqrt(a), sqrt((1.0 - a).coerceAtLeast(0.0)))
     }
 
     companion object {

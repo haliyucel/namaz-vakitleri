@@ -229,9 +229,19 @@ fun PrayerTimesScreen(
                 QuickActionPill(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.NightsStay,
-                    label = if (showFastingCard) "Oruç Açık" else "Oruç Sayacı",
+                    label = when {
+                        isRamadanNow -> "Ramazan"
+                        showFastingCard -> "Oruç Açık"
+                        else -> "Oruç Sayacı"
+                    },
                     active = showFastingCard,
-                    onClick = { onToggleFastingMode(!settings.ramadanFastingModeEnabled) }
+                    onClick = {
+                        if (isRamadanNow) {
+                            onOpenImsakiye()
+                        } else {
+                            onToggleFastingMode(!settings.ramadanFastingModeEnabled)
+                        }
+                    }
                 )
                 QuickActionPill(
                     modifier = Modifier.weight(1f),

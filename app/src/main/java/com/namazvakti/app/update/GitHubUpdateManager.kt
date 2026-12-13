@@ -2,16 +2,21 @@ package com.namazvakti.app.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 data class RemoteReleaseInfo(
     val tagName: String,
@@ -106,6 +111,8 @@ object GitHubUpdateManager {
             } finally {
                 conn.disconnect()
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
             UpdateCheckResult.Error("Güncelleme kontrol edilemedi. İnternet bağlantınızı kontrol edin.")
         }
@@ -119,13 +126,28 @@ object GitHubUpdateManager {
         val downloadUrl = release.apkDownloadUrl
             ?: return@withContext Result.failure(IllegalStateException("Bu sürümde APK dosyası bulunamadı."))
 
-        try {
-            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-            updatesDir.listFiles()?.forEach { it.delete() }
+        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val safeName = release.apkFileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val finalFile = File(updatesDir, safeName)
+        val tempFile = File(updatesDir, "$safeName.${System.nanoTime()}.part")
 
-            val safeName = release.apkFileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-            val tempFile = File(updatesDir, "$safeName.part")
-            val finalFile = File(updatesDir, safeName)
+        // Reuse an already-downloaded, fully verified APK if present instead of redownloading
+        if (finalFile.exists() &&
+            (release.apkSizeBytes <= 0L || finalFile.length() == release.apkSizeBytes) &&
+            verifyDownloadedApk(context, finalFile)
+        ) {
+            val size = finalFile.length()
+            withContext(Dispatchers.Main) { onProgress(size, size) }
+            return@withContext Result.success(finalFile)
+        }
+
+        try {
+            // Remove older APK versions only (never wipe active .part files from a concurrent download)
+            updatesDir.listFiles()?.forEach { f ->
+                if (f.name != finalFile.name && !f.name.endsWith(".part")) {
+                    runCatching { f.delete() }
+                }
+            }
 
             val conn = openConnectionWithRedirects(downloadUrl, acceptJson = false)
             try {
@@ -135,7 +157,7 @@ object GitHubUpdateManager {
                     )
                 }
 
-                val totalBytes = conn.contentLengthLong.takeIf { it > 0L } ?: release.apkSizeBytes
+                val expectedBytes = conn.contentLengthLong.takeIf { it > 0L } ?: release.apkSizeBytes
                 var downloaded = 0L
                 val buffer = ByteArray(16 * 1024)
 
@@ -144,23 +166,31 @@ object GitHubUpdateManager {
                         var read = input.read(buffer)
                         var lastReport = 0L
                         while (read != -1) {
+                            coroutineContext.ensureActive()
                             output.write(buffer, 0, read)
                             downloaded += read
                             val now = System.currentTimeMillis()
                             if (now - lastReport >= 120L) {
                                 lastReport = now
-                                onProgress(downloaded, totalBytes)
+                                val dlSnap = downloaded
+                                withContext(Dispatchers.Main) { onProgress(dlSnap, expectedBytes) }
                             }
                             read = input.read(buffer)
                         }
                         output.flush()
                     }
                 }
-                onProgress(downloaded, totalBytes.coerceAtLeast(downloaded))
+                val finalDl = downloaded
+                withContext(Dispatchers.Main) { onProgress(finalDl, expectedBytes.coerceAtLeast(finalDl)) }
 
-                if (tempFile.length() <= 0L) {
-                    tempFile.delete()
-                    return@withContext Result.failure(IllegalStateException("İndirilen APK dosyası boş."))
+                val actualLen = tempFile.length()
+                if (actualLen <= 0L || (expectedBytes > 0L && actualLen != expectedBytes)) {
+                    runCatching { tempFile.delete() }
+                    return@withContext Result.failure(IllegalStateException("İndirilen APK dosyası eksik veya bozuk."))
+                }
+                if (!verifyDownloadedApk(context, tempFile)) {
+                    runCatching { tempFile.delete() }
+                    return@withContext Result.failure(IllegalStateException("APK imza/paket doğrulaması başarısız."))
                 }
 
                 if (finalFile.exists()) finalFile.delete()
@@ -172,9 +202,65 @@ object GitHubUpdateManager {
             } finally {
                 conn.disconnect()
             }
+        } catch (ce: CancellationException) {
+            runCatching { tempFile.delete() }
+            throw ce
         } catch (e: Exception) {
+            runCatching { tempFile.delete() }
             Result.failure(IllegalStateException("İndirme hatası: ${e.localizedMessage ?: "Bilinmeyen hata"}"))
         }
+    }
+
+    private fun verifyDownloadedApk(context: Context, apkFile: File): Boolean = runCatching {
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.PackageInfoFlags.of(flags.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+        } ?: return@runCatching false
+
+        if (archiveInfo.packageName != context.packageName) return@runCatching false
+
+        val installedInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(context.packageName, flags)
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val archiveSigners = archiveInfo.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+            val installedSigners = installedInfo.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
+            !archiveSigners.isNullOrEmpty() && archiveSigners == installedSigners
+        } else {
+            @Suppress("DEPRECATION")
+            val archiveSigners = archiveInfo.signatures?.map { it.toCharsString() }?.toSet()
+            @Suppress("DEPRECATION")
+            val installedSigners = installedInfo.signatures?.map { it.toCharsString() }?.toSet()
+            !archiveSigners.isNullOrEmpty() && archiveSigners == installedSigners
+        }
+    }.getOrDefault(false)
+
+    private fun validateTrustedUpdateUrl(urlStr: String): URL {
+        val url = URL(urlStr)
+        if (!url.protocol.equals("https", ignoreCase = true)) {
+            throw SecurityException("Yalnızca HTTPS güncelleme bağlantılarına izin verilir.")
+        }
+        val host = url.host.lowercase(Locale.ROOT)
+        val trusted = host == "github.com" ||
+            host == "api.github.com" ||
+            host.endsWith(".githubusercontent.com")
+        if (!trusted) {
+            throw SecurityException("Güvenilmeyen güncelleme adresi engellendi.")
+        }
+        return url
     }
 
     fun canInstallPackages(context: Context): Boolean =
@@ -216,7 +302,8 @@ object GitHubUpdateManager {
     private fun openConnectionWithRedirects(startUrl: String, acceptJson: Boolean): HttpURLConnection {
         var currentUrl = startUrl
         repeat(6) {
-            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+            val trustedUrl = validateTrustedUpdateUrl(currentUrl)
+            val conn = (trustedUrl.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 instanceFollowRedirects = false
                 connectTimeout = 12_000
@@ -226,14 +313,19 @@ object GitHubUpdateManager {
                     setRequestProperty("Accept", "application/vnd.github+json")
                 }
             }
-            val code = conn.responseCode
+            val code = try {
+                conn.responseCode
+            } catch (e: Exception) {
+                conn.disconnect()
+                throw e
+            }
             if (code in setOf(301, 302, 303, 307, 308)) {
                 val location = conn.getHeaderField("Location")
                 conn.disconnect()
                 if (location.isNullOrBlank()) {
                     throw IllegalStateException("Yönlendirme adresi alınamadı.")
                 }
-                currentUrl = URL(URL(currentUrl), location).toString()
+                currentUrl = URL(trustedUrl, location).toString()
             } else {
                 return conn
             }

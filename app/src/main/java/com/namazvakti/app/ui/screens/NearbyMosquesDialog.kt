@@ -80,6 +80,7 @@ import com.namazvakti.app.ui.theme.EmeraldDeep
 import com.namazvakti.app.ui.theme.EmeraldPrimary
 import com.namazvakti.app.ui.theme.GoldAccent
 import com.namazvakti.app.ui.theme.GoldSoft
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -154,6 +155,9 @@ fun NearbyMosquesDialog(
     var sourceNote by remember { mutableStateOf("") }
     var mosques by remember { mutableStateOf<List<NearbyMosque>>(emptyList()) }
     var selectedMosqueId by remember { mutableStateOf<String?>(null) }
+    var activeCountryCode by remember(location) { mutableStateOf(location.countryCode) }
+    var fetchJob by remember { mutableStateOf<Job?>(null) }
+    var gpsJob by remember { mutableStateOf<Job?>(null) }
 
     fun hasLocationPermission(): Boolean {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -161,53 +165,82 @@ fun NearbyMosquesDialog(
         return fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED
     }
 
-    fun fetchMosques(lat: Double, lon: Double, radius: Int, forceRefresh: Boolean) {
-        scope.launch {
+    fun fetchMosques(
+        lat: Double,
+        lon: Double,
+        radius: Int,
+        forceRefresh: Boolean,
+        countryCode: String = activeCountryCode
+    ) {
+        fetchJob?.cancel()
+        lateinit var launched: Job
+        launched = scope.launch {
             isLoadingMosques = true
             errorMessage = null
-            val res = mosquesRepository.findNearbyMosques(
-                latitude = lat,
-                longitude = lon,
-                radiusMeters = radius,
-                countryCode = location.countryCode,
-                forceRefresh = forceRefresh
-            )
-            res.onSuccess { data ->
-                mosques = data.mosques
-                sourceNote = data.sourceNote
-                if (data.effectiveRadiusMeters != radius) {
-                    radiusMeters = data.effectiveRadiusMeters
+            try {
+                val res = mosquesRepository.findNearbyMosques(
+                    latitude = lat,
+                    longitude = lon,
+                    radiusMeters = radius,
+                    countryCode = countryCode,
+                    forceRefresh = forceRefresh
+                )
+                res.onSuccess { data ->
+                    mosques = data.mosques
+                    sourceNote = data.sourceNote
+                    if (data.effectiveRadiusMeters != radius) {
+                        radiusMeters = data.effectiveRadiusMeters
+                    }
+                    if (selectedMosqueId == null || data.mosques.none { it.id == selectedMosqueId }) {
+                        selectedMosqueId = data.mosques.firstOrNull()?.id
+                    }
+                }.onFailure { err ->
+                    mosques = emptyList()
+                    errorMessage = err.message ?: "Camiler yüklenemedi."
                 }
-                if (selectedMosqueId == null || data.mosques.none { it.id == selectedMosqueId }) {
-                    selectedMosqueId = data.mosques.firstOrNull()?.id
+            } finally {
+                if (fetchJob === launched) {
+                    isLoadingMosques = false
                 }
-            }.onFailure { err ->
-                mosques = emptyList()
-                errorMessage = err.message ?: "Camiler yüklenemedi."
             }
-            isLoadingMosques = false
         }
+        fetchJob = launched
     }
 
     fun acquireLiveGpsAndLoad(forceMosqueRefresh: Boolean) {
-        scope.launch {
+        gpsJob?.cancel()
+        fetchJob?.cancel()
+        lateinit var launched: Job
+        launched = scope.launch {
             isLocatingGps = true
             gpsStatusNote = null
-            val gpsRes = locationRepository.acquireLiveCoordinates()
-            gpsRes.onSuccess { (lat, lon) ->
-                activeLat = lat
-                activeLon = lon
-                usingLiveGps = true
-                gpsStatusNote = null
-                isLocatingGps = false
-                fetchMosques(lat, lon, radiusMeters, forceRefresh = forceMosqueRefresh)
-            }.onFailure { err ->
-                usingLiveGps = false
-                gpsStatusNote = err.message ?: "Canlı GPS alınamadı; seçili konum kullanılıyor."
-                isLocatingGps = false
-                fetchMosques(activeLat, activeLon, radiusMeters, forceRefresh = forceMosqueRefresh)
+            try {
+                val gpsRes = locationRepository.acquireLiveCoordinates()
+                gpsRes.onSuccess { (lat, lon) ->
+                    activeLat = lat
+                    activeLon = lon
+                    usingLiveGps = true
+                    gpsStatusNote = null
+                    val liveCountry = runCatching {
+                        locationRepository.resolveCoordinatesToLocation(lat, lon).countryCode
+                    }.getOrNull()?.takeIf { it.isNotBlank() } ?: location.countryCode
+                    activeCountryCode = liveCountry
+                    isLocatingGps = false
+                    fetchMosques(lat, lon, radiusMeters, forceRefresh = forceMosqueRefresh, countryCode = liveCountry)
+                }.onFailure { err ->
+                    usingLiveGps = false
+                    activeCountryCode = location.countryCode
+                    gpsStatusNote = err.message ?: "Canlı GPS alınamadı; seçili konum kullanılıyor."
+                    isLocatingGps = false
+                    fetchMosques(activeLat, activeLon, radiusMeters, forceRefresh = forceMosqueRefresh, countryCode = location.countryCode)
+                }
+            } finally {
+                if (gpsJob === launched) {
+                    isLocatingGps = false
+                }
             }
         }
+        gpsJob = launched
     }
 
     val permLauncher = rememberLauncherForActivityResult(
@@ -257,9 +290,9 @@ fun NearbyMosquesDialog(
         }
     }
 
-    val selectedMosque = remember(filteredMosques, mosques, selectedMosqueId) {
+    val selectedMosque = remember(filteredMosques, selectedMosqueId) {
         filteredMosques.firstOrNull { it.id == selectedMosqueId }
-            ?: mosques.firstOrNull { it.id == selectedMosqueId }
+            ?: filteredMosques.firstOrNull()
     }
 
     Scaffold(
@@ -361,6 +394,7 @@ fun NearbyMosquesDialog(
                                 val selected = radiusMeters == r
                                 FilterChip(
                                     selected = selected,
+                                    enabled = !isLocatingGps,
                                     onClick = {
                                         radiusMeters = r
                                         fetchMosques(activeLat, activeLon, r, forceRefresh = true)
@@ -479,13 +513,19 @@ fun NearbyMosquesDialog(
                     Text(
                         text = "${filteredMosques.size} cami listeleniyor (en yakından uzağa)",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (sourceNote.isNotBlank()) {
+                        Spacer(Modifier.width(8.dp))
                         Text(
                             text = sourceNote,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -504,7 +544,7 @@ fun NearbyMosquesDialog(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CircularProgressIndicator(color = EmeraldPrimary)
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                             Text(
                                 text = if (isLocatingGps) "Canlı GPS konumunuz alınıyor..." else "Yakındaki camiler aranıyor...",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -573,7 +613,7 @@ fun NearbyMosquesDialog(
                         ),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        itemsIndexed(filteredMosques, key = { _, m -> m.id }) { idx, mosque ->
+                        itemsIndexed(filteredMosques, key = { idx, m -> "${m.id}_$idx" }) { idx, mosque ->
                             val isSelected = selectedMosque?.id == mosque.id
                             MosqueSelectableCard(
                                 rank = idx + 1,

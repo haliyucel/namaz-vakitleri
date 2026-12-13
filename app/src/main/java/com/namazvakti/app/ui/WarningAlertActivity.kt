@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,9 +22,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.WarningAmber
@@ -38,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,19 +69,48 @@ import java.util.Locale
  * 15-min / 5-min pre-prayer warnings, Friday reminder, and Kerahat start.
  * Auto-dismisses after 25 seconds to preserve battery if untouched.
  */
+private data class WarningAlertPayload(
+    val badge: String,
+    val title: String,
+    val subtitle: String,
+    val detail: String,
+    val targetWallMillis: Long,
+    val isKerahat: Boolean,
+    val eventNonce: Long
+)
+
 class WarningAlertActivity : ComponentActivity() {
+
+    private var nonceCounter = 0L
+    private var alertPayload by mutableStateOf<WarningAlertPayload?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         configureLockScreenWake()
-        renderFromIntent(intent)
+        updatePayload(intent)
+        setContent {
+            NamazTheme {
+                val payload = alertPayload ?: return@NamazTheme
+                FullScreenWarningContent(
+                    badge = payload.badge,
+                    title = payload.title,
+                    subtitle = payload.subtitle,
+                    detail = payload.detail,
+                    targetWallMillis = payload.targetWallMillis,
+                    isKerahat = payload.isKerahat,
+                    eventNonce = payload.eventNonce,
+                    onDismiss = { finish() },
+                    onOpenApp = { openMainAppUnlockingIfNeeded() }
+                )
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        renderFromIntent(intent)
+        updatePayload(intent)
     }
 
     private fun configureLockScreenWake() {
@@ -91,40 +125,40 @@ class WarningAlertActivity : ComponentActivity() {
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun openMainAppUnlockingIfNeeded() {
+        val open = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
         val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && km?.isKeyguardLocked == true) {
-            // Keep screen on over lock screen without forcing unlock unless user opens the main app
+            km.requestDismissKeyguard(
+                this,
+                object : KeyguardManager.KeyguardDismissCallback() {
+                    override fun onDismissSucceeded() {
+                        runCatching { startActivity(open) }
+                        finish()
+                    }
+                }
+            )
+        } else {
+            runCatching { startActivity(open) }
+            finish()
         }
     }
 
-    private fun renderFromIntent(source: Intent?) {
-        val badge = source?.getStringExtra(EXTRA_BADGE) ?: "NAMAZ VAKTİ UYARISI"
-        val title = source?.getStringExtra(EXTRA_TITLE) ?: "Ezan Vaktine Kalan"
-        val subtitle = source?.getStringExtra(EXTRA_SUBTITLE) ?: ""
-        val detail = source?.getStringExtra(EXTRA_DETAIL) ?: ""
-        val targetMillis = source?.getLongExtra(EXTRA_TARGET_MILLIS, 0L) ?: 0L
-        val isKerahat = source?.getBooleanExtra(EXTRA_IS_KERAHAT, false) ?: false
-
-        setContent {
-            NamazTheme {
-                FullScreenWarningContent(
-                    badge = badge,
-                    title = title,
-                    subtitle = subtitle,
-                    detail = detail,
-                    targetWallMillis = targetMillis,
-                    isKerahat = isKerahat,
-                    onDismiss = { finish() },
-                    onOpenApp = {
-                        val open = Intent(this, MainActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                        }
-                        startActivity(open)
-                        finish()
-                    }
-                )
-            }
-        }
+    private fun updatePayload(source: Intent?) {
+        nonceCounter += 1L
+        alertPayload = WarningAlertPayload(
+            badge = source?.getStringExtra(EXTRA_BADGE) ?: "NAMAZ VAKTİ UYARISI",
+            title = source?.getStringExtra(EXTRA_TITLE) ?: "Ezan Vaktine Kalan",
+            subtitle = source?.getStringExtra(EXTRA_SUBTITLE) ?: "",
+            detail = source?.getStringExtra(EXTRA_DETAIL) ?: "",
+            targetWallMillis = source?.getLongExtra(EXTRA_TARGET_MILLIS, 0L) ?: 0L,
+            isKerahat = source?.getBooleanExtra(EXTRA_IS_KERAHAT, false) ?: false,
+            eventNonce = nonceCounter
+        )
     }
 
     companion object {
@@ -165,17 +199,18 @@ private fun FullScreenWarningContent(
     detail: String,
     targetWallMillis: Long,
     isKerahat: Boolean,
+    eventNonce: Long,
     onDismiss: () -> Unit,
     onOpenApp: () -> Unit
 ) {
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    // Live 1-second countdown + 25-second auto-dismiss for battery safety
-    LaunchedEffect(targetWallMillis) {
-        val openedAt = System.currentTimeMillis()
+    // Live 1-second countdown + monotonic 25-second auto-dismiss for battery safety
+    LaunchedEffect(targetWallMillis, eventNonce) {
+        val openedAtElapsed = SystemClock.elapsedRealtime()
         while (true) {
             nowMillis = System.currentTimeMillis()
-            if (nowMillis - openedAt >= 25_000L) {
+            if (SystemClock.elapsedRealtime() - openedAtElapsed >= 25_000L) {
                 onDismiss()
                 break
             }
@@ -209,7 +244,8 @@ private fun FullScreenWarningContent(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(gradient))
-            .padding(horizontal = 24.dp, vertical = 48.dp)
+            .systemBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 20.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -232,10 +268,15 @@ private fun FullScreenWarningContent(
                 )
             }
 
-            // Center alert icon + live countdown
+            // Center alert icon + live countdown (scrollable on compact screens / large font scales)
             Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
             ) {
                 Box(
                     modifier = Modifier
@@ -264,9 +305,11 @@ private fun FullScreenWarningContent(
                     Text(
                         text = formattedCountdown,
                         color = GoldSoft,
-                        fontSize = 68.sp,
+                        fontSize = if (hours > 0L) 50.sp else 64.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 2.sp,
+                        letterSpacing = 1.5.sp,
+                        maxLines = 1,
+                        softWrap = false,
                         style = MaterialTheme.typography.displayLarge.copy(
                             fontFeatureSettings = "tnum"
                         )

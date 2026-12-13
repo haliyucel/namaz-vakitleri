@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -29,13 +30,16 @@ import java.time.format.DateTimeFormatter
 class AutoSilentService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
-    private var pendingRunnable: Runnable? = null
+    private var latestStartId: Int = 0
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStartId = startId
         val action = intent?.action
-        pendingRunnable?.let { handler.removeCallbacks(it) }
+        handler.removeCallbacksAndMessages(null)
+        acquireWakeLock()
 
         when (action) {
             ACTION_ENTER_SILENT -> {
@@ -50,7 +54,7 @@ class AutoSilentService : Service() {
 
                 // Wait briefly after startForeground so ActivityManager/AppOps updates UID foreground state,
                 // then immediately detach notification & stop service so FGS does NOT stay alive for 20 minutes!
-                val task = Runnable {
+                handler.postDelayed({
                     val ok = AutoSilentManager.applySilentModeNow(
                         context = this,
                         prayerName = prayerName,
@@ -68,14 +72,12 @@ class AutoSilentService : Service() {
                                 postStandaloneNotification = false
                             )
                             Log.i(TAG, "applySilentModeNow retry -> ok=$retryOk")
-                            finishServiceKeepingNotification()
+                            finishServiceKeepingNotification(startId)
                         }, 450L)
                     } else {
-                        handler.postDelayed({ finishServiceKeepingNotification() }, 300L)
+                        handler.postDelayed({ finishServiceKeepingNotification(startId) }, 300L)
                     }
-                }
-                pendingRunnable = task
-                handler.postDelayed(task, 250L)
+                }, 250L)
                 return START_NOT_STICKY
             }
 
@@ -85,7 +87,7 @@ class AutoSilentService : Service() {
 
                 promoteToForeground(buildRestoringNotification())
 
-                val task = Runnable {
+                handler.postDelayed({
                     val ok = AutoSilentManager.applyRestoreSoundNow(
                         context = this,
                         restoreAlwaysLoud = restoreAlwaysLoud,
@@ -100,19 +102,18 @@ class AutoSilentService : Service() {
                                 isManual = isManual
                             )
                             Log.i(TAG, "applyRestoreSoundNow retry -> ok=$retryOk")
-                            finishService()
+                            finishService(startId)
                         }, 450L)
                     } else {
-                        handler.postDelayed({ finishService() }, 300L)
+                        handler.postDelayed({ finishService(startId) }, 300L)
                     }
-                }
-                pendingRunnable = task
-                handler.postDelayed(task, 250L)
+                }, 250L)
                 return START_NOT_STICKY
             }
 
             else -> {
-                finishService()
+                promoteToForeground(buildRestoringNotification())
+                finishService(startId)
                 return START_NOT_STICKY
             }
         }
@@ -182,23 +183,43 @@ class AutoSilentService : Service() {
             .setSilent(true)
             .build()
 
-    private fun finishServiceKeepingNotification() {
-        pendingRunnable?.let { handler.removeCallbacks(it) }
-        pendingRunnable = null
-        stopForeground(STOP_FOREGROUND_DETACH)
-        stopSelf()
+    private fun acquireWakeLock() {
+        releaseWakeLock()
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        wakeLock = runCatching {
+            pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "NamazVakitleri:AutoSilentFgs").apply {
+                setReferenceCounted(false)
+                acquire(5_000L)
+            }
+        }.getOrNull()
     }
 
-    private fun finishService() {
-        pendingRunnable?.let { handler.removeCallbacks(it) }
-        pendingRunnable = null
+    private fun releaseWakeLock() {
+        runCatching {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+        }
+        wakeLock = null
+    }
+
+    private fun finishServiceKeepingNotification(startId: Int) {
+        if (startId != latestStartId) return
+        handler.removeCallbacksAndMessages(null)
+        releaseWakeLock()
+        stopForeground(STOP_FOREGROUND_DETACH)
+        stopSelf(startId)
+    }
+
+    private fun finishService(startId: Int) {
+        if (startId != latestStartId) return
+        handler.removeCallbacksAndMessages(null)
+        releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        stopSelf(startId)
     }
 
     override fun onDestroy() {
-        pendingRunnable?.let { handler.removeCallbacks(it) }
-        pendingRunnable = null
+        handler.removeCallbacksAndMessages(null)
+        releaseWakeLock()
         super.onDestroy()
     }
 
@@ -222,7 +243,7 @@ class AutoSilentService : Service() {
             return runCatching {
                 ContextCompat.startForegroundService(context.applicationContext, intent)
                 true
-            }.onFailure { err ->
+            }.getOrElse { err ->
                 Log.w(TAG, "startEnterSilent FGS failed, trying direct fallback", err)
                 AutoSilentManager.applySilentModeNow(
                     context = context,
@@ -230,7 +251,7 @@ class AutoSilentService : Service() {
                     durationSeconds = durationSeconds,
                     postStandaloneNotification = true
                 )
-            }.getOrDefault(false)
+            }
         }
 
         fun startRestoreSound(context: Context, restoreAlwaysLoud: Boolean, isManual: Boolean): Boolean {
@@ -242,14 +263,14 @@ class AutoSilentService : Service() {
             return runCatching {
                 ContextCompat.startForegroundService(context.applicationContext, intent)
                 true
-            }.onFailure { err ->
+            }.getOrElse { err ->
                 Log.w(TAG, "startRestoreSound FGS failed, trying direct fallback", err)
                 AutoSilentManager.applyRestoreSoundNow(
                     context = context,
                     restoreAlwaysLoud = restoreAlwaysLoud,
                     isManual = isManual
                 )
-            }.getOrDefault(false)
+            }
         }
     }
 }

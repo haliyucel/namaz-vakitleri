@@ -21,6 +21,7 @@ import com.namazvakti.app.service.FloatingCountdownOverlayService
 import com.namazvakti.app.widget.PrayerTimelineWidgetProvider
 import com.namazvakti.app.widget.PrayerWidgetProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
@@ -88,6 +89,11 @@ object AutoLocationManager {
     private const val PASSIVE_MIN_TIME_MS = 20L * 60L * 1000L
     private const val REQ_PASSIVE_LOCATION = 4211
     const val AUTO_LOCATION_NOTIF_ID = 4210
+    private val checkMutex = Mutex()
+
+    fun hasFineLocationPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
 
     fun hasForegroundPermission(context: Context): Boolean {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -145,9 +151,15 @@ object AutoLocationManager {
         if (!shouldEnablePassive) return
 
         val minDistanceMeters = (settings.autoLocationThresholdKm.coerceIn(10, 150) * 1000f)
+        // PASSIVE_PROVIDER requires ACCESS_FINE_LOCATION; fall back to NETWORK/FUSED when only Coarse is granted.
+        val provider = when {
+            hasFineLocationPermission(appCtx) -> LocationManager.PASSIVE_PROVIDER
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> LocationManager.FUSED_PROVIDER
+            else -> LocationManager.NETWORK_PROVIDER
+        }
         runCatching {
             lm.requestLocationUpdates(
-                LocationManager.PASSIVE_PROVIDER,
+                provider,
                 PASSIVE_MIN_TIME_MS,
                 minDistanceMeters,
                 pi
@@ -172,73 +184,83 @@ object AutoLocationManager {
 
         if (!settings.autoLocationUpdateEnabled) return@withContext AutoLocationCheckResult(false)
         if (!hasForegroundPermission(appCtx)) return@withContext AutoLocationCheckResult(false)
+        if (!checkMutex.tryLock()) return@withContext AutoLocationCheckResult(false)
 
-        val statePrefs = appCtx.getSharedPreferences(PREFS_STATE, Context.MODE_PRIVATE)
-        val nowMs = System.currentTimeMillis()
-        if (!ignoreCooldown && incomingLocation == null) {
-            val lastCheck = statePrefs.getLong(KEY_LAST_CHECK_MS, 0L)
-            if (nowMs - lastCheck in 0L until FOREGROUND_COOLDOWN_MS) {
-                return@withContext AutoLocationCheckResult(false)
+        try {
+            val statePrefs = appCtx.getSharedPreferences(PREFS_STATE, Context.MODE_PRIVATE)
+            val nowMs = System.currentTimeMillis()
+            if (!ignoreCooldown && incomingLocation == null) {
+                val lastCheck = statePrefs.getLong(KEY_LAST_CHECK_MS, 0L)
+                if (nowMs - lastCheck in 0L until FOREGROUND_COOLDOWN_MS) {
+                    return@withContext AutoLocationCheckResult(false)
+                }
             }
-        }
-        statePrefs.edit().putLong(KEY_LAST_CHECK_MS, nowMs).apply()
+            statePrefs.edit().putLong(KEY_LAST_CHECK_MS, nowMs).apply()
 
-        val loc = incomingLocation ?: app.locationRepository.acquireLowPowerCoordinates(allowNetworkFallback)
-            ?: return@withContext AutoLocationCheckResult(false)
+            val loc = incomingLocation ?: app.locationRepository.acquireLowPowerCoordinates(allowNetworkFallback)
+                ?: return@withContext AutoLocationCheckResult(false)
 
-        val saved = settings.location
-        val (shouldSwitch, distKm) = AutoLocationPolicy.shouldSwitchLocation(
-            savedLat = saved.latitude,
-            savedLon = saved.longitude,
-            newLat = loc.latitude,
-            newLon = loc.longitude,
-            accuracyMeters = if (loc.hasAccuracy()) loc.accuracy else 500f,
-            thresholdKm = settings.autoLocationThresholdKm
-        )
-        if (!shouldSwitch) return@withContext AutoLocationCheckResult(false)
-
-        val resolved = app.locationRepository.resolveCoordinatesToLocation(loc.latitude, loc.longitude)
-        val oldTitle = saved.displayTitle
-        val updatedSettings = app.settingsRepository.update { it.copy(location = resolved) }
-
-        // Pre-fetch fresh prayer times for the new city right away so alarms & widgets match Diyanet/Aladhan
-        val zone = runCatching { ZoneId.of(resolved.timezoneId) }.getOrDefault(ZoneId.systemDefault())
-        val today = LocalDate.now(zone)
-        runCatching {
-            app.prayerTimesRepository.getOrFetchPrayerDay(
-                date = today,
-                location = resolved,
-                method = updatedSettings.calculationMethod,
-                forceRefresh = true
+            val saved = settings.location
+            val (shouldSwitch, distKm) = AutoLocationPolicy.shouldSwitchLocation(
+                savedLat = saved.latitude,
+                savedLon = saved.longitude,
+                newLat = loc.latitude,
+                newLon = loc.longitude,
+                accuracyMeters = if (loc.hasAccuracy()) loc.accuracy else 500f,
+                thresholdKm = settings.autoLocationThresholdKm
             )
-            app.prayerTimesRepository.getOrFetchPrayerDay(
-                date = today.plusDays(1),
-                location = resolved,
-                method = updatedSettings.calculationMethod,
-                forceRefresh = true
+            if (!shouldSwitch) return@withContext AutoLocationCheckResult(false)
+
+            val resolved = app.locationRepository.resolveCoordinatesToLocation(loc.latitude, loc.longitude)
+            val oldTitle = saved.displayTitle
+            val updatedSettings = app.settingsRepository.update { it.copy(location = resolved) }
+
+            // Pre-fetch fresh monthly prayer times for the new city (avoid duplicate fetch when tomorrow is in same month)
+            val zone = runCatching { ZoneId.of(resolved.timezoneId) }.getOrDefault(ZoneId.systemDefault())
+            val today = LocalDate.now(zone)
+            val tomorrow = today.plusDays(1)
+            runCatching {
+                app.prayerTimesRepository.getOrFetchPrayerDay(
+                    date = today,
+                    location = resolved,
+                    method = updatedSettings.calculationMethod,
+                    forceRefresh = true
+                )
+                if (tomorrow.monthValue != today.monthValue || tomorrow.year != today.year) {
+                    app.prayerTimesRepository.getOrFetchPrayerDay(
+                        date = tomorrow,
+                        location = resolved,
+                        method = updatedSettings.calculationMethod,
+                        forceRefresh = true
+                    )
+                }
+            }
+
+            PrayerAlarmScheduler.rescheduleAll(appCtx, updatedSettings, app.prayerTimesRepository)
+            PrayerWidgetProvider.updateAll(appCtx)
+            PrayerTimelineWidgetProvider.updateAll(appCtx)
+            OngoingPrayerNotificationHelper.update(appCtx)
+            if (!postNotification) {
+                FloatingCountdownOverlayService.sync(
+                    appCtx,
+                    enabled = updatedSettings.floatingBadgeEnabled
+                )
+            }
+
+            val roundedKm = distKm.roundToInt().coerceAtLeast(1)
+            if (postNotification) {
+                postLocationUpdatedNotification(appCtx, oldTitle, resolved.displayTitle, roundedKm)
+            }
+
+            AutoLocationCheckResult(
+                updated = true,
+                oldTitle = oldTitle,
+                newTitle = resolved.displayTitle,
+                distanceKm = roundedKm
             )
+        } finally {
+            checkMutex.unlock()
         }
-
-        PrayerAlarmScheduler.rescheduleAll(appCtx, updatedSettings, app.prayerTimesRepository)
-        PrayerWidgetProvider.updateAll(appCtx)
-        PrayerTimelineWidgetProvider.updateAll(appCtx)
-        OngoingPrayerNotificationHelper.update(appCtx)
-        FloatingCountdownOverlayService.sync(
-            appCtx,
-            enabled = updatedSettings.floatingBadgeEnabled
-        )
-
-        val roundedKm = distKm.roundToInt().coerceAtLeast(1)
-        if (postNotification) {
-            postLocationUpdatedNotification(appCtx, oldTitle, resolved.displayTitle, roundedKm)
-        }
-
-        AutoLocationCheckResult(
-            updated = true,
-            oldTitle = oldTitle,
-            newTitle = resolved.displayTitle,
-            distanceKm = roundedKm
-        )
     }
 
     private fun postLocationUpdatedNotification(

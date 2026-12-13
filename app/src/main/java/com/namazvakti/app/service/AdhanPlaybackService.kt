@@ -73,27 +73,26 @@ class AdhanPlaybackService : Service() {
         _currentlyPlaying.value = prayer
 
         try {
-            val afd = resources.openRawResourceFd(rawResId)
-            val player = MediaPlayer().apply {
-                setAudioAttributes(
+            val player = MediaPlayer()
+            mediaPlayer = player
+            resources.openRawResourceFd(rawResId).use { afd ->
+                player.setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_ALARM)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
                 )
-                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
-                afd.close()
-                setOnCompletionListener {
-                    stopPlaybackAndSelf()
-                }
-                setOnErrorListener { _, _, _ ->
-                    stopPlaybackAndSelf()
-                    true
-                }
-                prepare()
-                start()
+                player.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
             }
-            mediaPlayer = player
+            player.setOnCompletionListener {
+                stopPlaybackAndSelf()
+            }
+            player.setOnErrorListener { _, _, _ ->
+                stopPlaybackAndSelf()
+                true
+            }
+            player.prepare()
+            player.start()
         } catch (_: Exception) {
             stopPlaybackAndSelf()
         }
@@ -187,19 +186,23 @@ class AdhanPlaybackService : Service() {
         private val _currentlyPlaying = MutableStateFlow<PrayerType?>(null)
         val currentlyPlaying: StateFlow<PrayerType?> = _currentlyPlaying.asStateFlow()
 
-        fun start(context: Context, prayer: PrayerType, isPreview: Boolean = false) {
+        fun start(context: Context, prayer: PrayerType, isPreview: Boolean = false): Boolean {
             val intent = Intent(context.applicationContext, AdhanPlaybackService::class.java).apply {
                 action = if (isPreview) ACTION_PREVIEW else ACTION_PLAY
                 putExtra(EXTRA_PRAYER_TYPE, prayer.name)
             }
-            ContextCompat.startForegroundService(context.applicationContext, intent)
+            return runCatching {
+                ContextCompat.startForegroundService(context.applicationContext, intent)
+                true
+            }.getOrDefault(false)
         }
 
         fun stop(context: Context) {
-            val intent = Intent(context.applicationContext, AdhanPlaybackService::class.java).apply {
-                action = ACTION_STOP
+            runCatching {
+                context.applicationContext.stopService(
+                    Intent(context.applicationContext, AdhanPlaybackService::class.java)
+                )
             }
-            runCatching { context.applicationContext.startService(intent) }
         }
     }
 }
