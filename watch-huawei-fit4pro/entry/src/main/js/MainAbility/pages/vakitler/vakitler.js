@@ -11,15 +11,22 @@ export default {
     locLon: 28.9479,
     methodId: 'DIYANET',
     headerSub: '',
+    showFastingCard: false,
+    fastingTitle: '',
+    fastingTimer: '',
+    fastingSub: '',
     prayerRows: [],
     kerahatRows: []
   },
 
+  userSettings: null,
   todayDay: null,
   tomorrowDay: null,
+  cachedDateKey: '',
   timerId: null,
 
   onInit: function () {
+    this.userSettings = storageHelper.cloneSettings(null);
     this.loadAndBuild();
   },
 
@@ -39,19 +46,24 @@ export default {
   loadAndBuild: function () {
     var self = this;
     storageHelper.loadSettings(function (settings) {
+      self.userSettings = settings;
       self.methodId = settings.methodId;
       storageHelper.loadLocation(function (loc) {
         self.cityName = loc.name;
         self.locLat = loc.lat;
         self.locLon = loc.lon;
-        self.computeDays();
+        self.cachedDateKey = '';
+        self.computeDays(new Date());
         self.refreshRows();
       });
     });
   },
 
-  computeDays: function () {
-    var now = new Date();
+  computeDays: function (now) {
+    var dateKey = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate() + '#' + this.methodId;
+    if (this.cachedDateKey === dateKey && this.todayDay && this.tomorrowDay) {
+      return;
+    }
     var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0);
     this.todayDay = prayerEngine.calculatePrayerDay(
       now.getFullYear(),
@@ -71,30 +83,41 @@ export default {
       null,
       this.methodId
     );
+    this.cachedDateKey = dateKey;
     this.headerSub = this.todayDay.hijriText + ' • ' + this.todayDay.methodName;
   },
 
   refreshRows: function () {
+    var now = new Date();
+    this.computeDays(now);
     if (!this.todayDay || !this.tomorrowDay) {
       return;
     }
-    var now = new Date();
-    var status = prayerEngine.evaluateLiveStatus(this.todayDay, this.tomorrowDay, now);
+    var cfg = this.userSettings || storageHelper.DEFAULT_SETTINGS;
+    var status = prayerEngine.evaluateLiveStatus(this.todayDay, this.tomorrowDay, now, cfg);
+
+    var showFasting = this.todayDay.isRamadan || cfg.fastingMode;
+    this.showFastingCard = showFasting;
+    if (showFasting) {
+      this.fastingTitle = status.fasting.fullLabel;
+      this.fastingTimer = status.fasting.remainingText;
+      this.fastingSub = (status.fasting.isIftar ? 'Akşam: ' : 'İmsak: ') + status.fasting.targetText;
+    }
 
     var pRows = [];
+    var slots = status.todaySlots;
     var i;
-    for (i = 0; i < this.todayDay.items.length; i++) {
-      var it = this.todayDay.items[i];
-      var isNext = (!status.isTomorrow && status.nextIndex === i);
-      var displayName = (status.isFriday && i === 2) ? 'Cuma (Öğle)' : it.name;
+    for (i = 0; i < slots.length; i++) {
+      var sl = slots[i];
+      var isNext = (!status.isTomorrow && status.nextSlotIdx === i);
       pRows.push({
-        id: i,
-        name: displayName,
-        timeText: it.timeText,
+        id: 'slot_' + i,
+        name: sl.isSabahAdhan ? 'Sabah (Ezan)' : sl.name,
+        timeText: sl.timeText,
         isNext: isNext,
         bgColor: isNext ? '#0D3528' : '#0E1915',
         borderColor: isNext ? '#E5B95C' : '#1D3129',
-        nameColor: isNext ? '#FFFFFF' : '#DCE9E4',
+        nameColor: isNext ? '#FFFFFF' : (sl.isSabahAdhan ? '#9EF0CE' : '#DCE9E4'),
         timeColor: isNext ? '#F6DF9E' : '#FFFFFF'
       });
     }

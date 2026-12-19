@@ -27,7 +27,7 @@
       </div>
       <text class="fs-label">{{ fsLabelText }}</text>
       <text class="fs-big-timer">{{ fsTimerText }}</text>
-      <progress class="fs-progress" type="horizontal" percent="{{ progressPercent }}" if="{{ showFsProgress }}"></progress>
+      <progress class="fs-progress" type="horizontal" percent="{{ progressPercent }}" style="color: {{ heroProgressColor }};" if="{{ showFsProgress }}"></progress>
       <text class="fs-sub">{{ fsSubText }}</text>
     </div>
 
@@ -60,10 +60,10 @@
       </div>
       <text class="hero-label">{{ nextName }} Vaktine Kalan</text>
       <text class="hero-timer">{{ remainingText }}</text>
-      <progress class="hero-progress" type="horizontal" percent="{{ progressPercent }}"></progress>
+      <progress class="hero-progress" type="horizontal" percent="{{ progressPercent }}" style="color: {{ heroProgressColor }};"></progress>
       <div class="hero-meta-row">
         <text class="hero-time-badge">{{ nextName }} • {{ nextTimeText }}</text>
-        <text class="hero-hijri">{{ hijriText }}</text>
+        <text class="hero-hijri">{{ heroSubLine }}</text>
       </div>
     </div>
 

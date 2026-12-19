@@ -9,6 +9,8 @@ export default {
     selectedIndex: 0,
     isGpsMode: false,
     currentCityName: 'İstanbul',
+    currentLat: 41.0193,
+    currentLon: 28.9479,
     gpsBusy: false,
     gpsBtnTitle: 'GPS ile Konum Bul',
     gpsStatusText: 'Otomatik enlem/boylam al',
@@ -29,6 +31,8 @@ export default {
     storageHelper.loadLocation(function (loc) {
       self.isGpsMode = (loc.mode === 'gps');
       self.currentCityName = loc.name;
+      self.currentLat = loc.lat;
+      self.currentLon = loc.lon;
       if (self.isGpsMode) {
         self.gpsStatusText = 'Aktif: ' + loc.lat.toFixed(2) + ', ' + loc.lon.toFixed(2);
       } else {
@@ -85,8 +89,9 @@ export default {
           var lat = data.latitude;
           var lon = data.longitude;
           var nearest = cities.findNearestCity(lat, lon);
+          var movedKm = Math.round(cities.haversineKm(self.currentLat, self.currentLon, lat, lon));
           var label = (nearest.distanceKm <= 60) ? ('GPS • ' + nearest.name) : 'GPS Konum';
-          self.gpsBtnTitle = 'GPS Bulundu!';
+          self.gpsBtnTitle = movedKm >= 25 ? ('Yeni Konum (' + movedKm + ' km)') : 'GPS Bulundu!';
           self.gpsStatusText = label + ' (' + lat.toFixed(2) + ', ' + lon.toFixed(2) + ')';
           self.gpsBorderColor = '#2EE69A';
           self.pulse('long');

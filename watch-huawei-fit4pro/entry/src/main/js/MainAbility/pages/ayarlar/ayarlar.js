@@ -5,6 +5,12 @@ import storageHelper from '../../common/storageHelper';
 import watchAlert from '../../common/watchAlert';
 
 var VIB_LEVELS = ['strong', 'normal', 'light'];
+var SABAH_PRESETS = [
+  { mode: 'DIYANET', delay: 30, pill: 'Güneş -60', desc: 'Diyanet (Ramazan\'da İmsak)' },
+  { mode: 'IMSAK_PLUS', delay: 30, pill: 'İmsak +30', desc: 'İmsak\'tan 30 dk sonra' },
+  { mode: 'IMSAK_PLUS', delay: 45, pill: 'İmsak +45', desc: 'İmsak\'tan 45 dk sonra' },
+  { mode: 'IMSAK_PLUS', delay: 0, pill: 'İmsak\'ta', desc: 'Tam İmsak vaktinde' }
+];
 
 function vibLabelTr(level) {
   if (level === 'light') {
@@ -35,13 +41,29 @@ function shortMethodLabel(methodId) {
   return 'Diyanet';
 }
 
+function findSabahPresetIndex(s) {
+  if (!s || s.sabahMode !== 'IMSAK_PLUS') {
+    return 0;
+  }
+  var i;
+  for (i = 1; i < SABAH_PRESETS.length; i++) {
+    if (SABAH_PRESETS[i].delay === s.sabahDelayMin) {
+      return i;
+    }
+  }
+  return 1;
+}
+
 export default {
   data: {
     creditLine: appInfo.CREDIT_LINE,
     toggleRows: [],
+    sabahPill: 'Güneş -60',
+    sabahDesc: 'Diyanet (Ramazan\'da İmsak)',
     vibLabel: 'Güçlü',
     methodName: 'Diyanet',
-    methodDesc: '18° / 17° + temkin'
+    methodDesc: '18° / 17° + temkin',
+    releaseSummary: 'v1.4.0: Sabah ezanı ayarı, 4 renkli son 60 dk, Oruç sayacı, Dualar & Kandil takvimi.'
   },
 
   settings: null,
@@ -68,7 +90,8 @@ export default {
       { key: 'warn15', title: '15 dk Önce Uyarı', sub: 'İlk vakit uyarısı', val: s.warn15 },
       { key: 'warn5', title: '5 dk Kala Son Uyarı', sub: 'Acil tam ekran uyarı', val: s.warn5 },
       { key: 'warnKerahat', title: 'Kerahat Uyarısı', sub: 'Sabah / Öğle / Akşam', val: s.warnKerahat },
-      { key: 'warnFriday', title: 'Cuma Vakti (30 dk)', sub: 'Cuma özel hatırlatma', val: s.warnFriday }
+      { key: 'warnFriday', title: 'Cuma Vakti (30 dk)', sub: 'Cuma özel hatırlatma', val: s.warnFriday },
+      { key: 'fastingMode', title: 'Oruç Sayacı', sub: 'İftar/Sahur (Ramazan oto)', val: s.fastingMode }
     ];
     var rows = [];
     var i;
@@ -83,6 +106,9 @@ export default {
       });
     }
     this.toggleRows = rows;
+    var preset = SABAH_PRESETS[findSabahPresetIndex(s)];
+    this.sabahPill = preset.pill;
+    this.sabahDesc = preset.desc;
     this.vibLabel = vibLabelTr(s.vibrationLevel);
     var m = prayerEngine.getMethod(s.methodId);
     this.methodName = shortMethodLabel(m.id);
@@ -94,6 +120,19 @@ export default {
       return;
     }
     this.settings[item.key] = !this.settings[item.key];
+    watchAlert.vibrateOnce('short');
+    storageHelper.saveSettings(this.settings);
+    this.renderSettings();
+  },
+
+  cycleSabahTiming: function () {
+    if (!this.settings) {
+      return;
+    }
+    var curIdx = findSabahPresetIndex(this.settings);
+    var next = SABAH_PRESETS[(curIdx + 1) % SABAH_PRESETS.length];
+    this.settings.sabahMode = next.mode;
+    this.settings.sabahDelayMin = next.delay;
     watchAlert.vibrateOnce('short');
     storageHelper.saveSettings(this.settings);
     this.renderSettings();

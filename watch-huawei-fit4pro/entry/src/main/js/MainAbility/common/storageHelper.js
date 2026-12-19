@@ -12,17 +12,29 @@ var DEFAULT_SETTINGS = {
   warn5: true,
   warnKerahat: true,
   warnFriday: true,
+  fastingMode: false,
+  sabahMode: 'DIYANET',
+  sabahDelayMin: 30,
   vibrationLevel: 'strong',
   methodId: 'DIYANET'
 };
 
 function cloneSettings(src) {
   var s = src || {};
+  var delay = typeof s.sabahDelayMin === 'number' ? Math.floor(s.sabahDelayMin) : 30;
+  if (delay < 0) {
+    delay = 0;
+  } else if (delay > 90) {
+    delay = 90;
+  }
   return {
     warn15: s.warn15 !== false,
     warn5: s.warn5 !== false,
     warnKerahat: s.warnKerahat !== false,
     warnFriday: s.warnFriday !== false,
+    fastingMode: s.fastingMode === true,
+    sabahMode: s.sabahMode === 'IMSAK_PLUS' ? 'IMSAK_PLUS' : 'DIYANET',
+    sabahDelayMin: delay,
     vibrationLevel: (s.vibrationLevel === 'normal' || s.vibrationLevel === 'light') ? s.vibrationLevel : 'strong',
     methodId: s.methodId ? ('' + s.methodId) : 'DIYANET'
   };

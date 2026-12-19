@@ -18,6 +18,18 @@
     </list-item>
 
     <list-item class="set-item">
+      <div class="set-card" onclick="cycleSabahTiming">
+        <div class="set-left">
+          <text class="set-title">Sabah Ezanı</text>
+          <text class="set-sub">{{ sabahDesc }}</text>
+        </div>
+        <div class="pill-method">
+          <text class="pill-method-text">{{ sabahPill }}</text>
+        </div>
+      </div>
+    </list-item>
+
+    <list-item class="set-item">
       <div class="set-card" onclick="cycleVibration">
         <div class="set-left">
           <text class="set-title">Titreşim Yoğunluğu</text>
@@ -44,6 +56,13 @@
     <list-item class="test-item">
       <div class="test-btn" onclick="triggerAlertTest">
         <text class="test-btn-text">Uyarı & Titreşim Testi</text>
+      </div>
+    </list-item>
+
+    <list-item class="notes-item">
+      <div class="notes-card">
+        <text class="notes-title">Sürüm Notları</text>
+        <text class="notes-body">{{ releaseSummary }}</text>
       </div>
     </list-item>
 

@@ -40,6 +40,56 @@
   height: 278px;
 }
 
+.fasting-item {
+  width: 358px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fasting-card {
+  width: 348px;
+  height: 60px;
+  border-radius: 16px;
+  background-color: #1A2E25;
+  border-width: 2px;
+  border-color: #E5B95C;
+  padding-left: 14px;
+  padding-right: 14px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fasting-left {
+  width: 178px;
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.fasting-title {
+  width: 176px;
+  height: 24px;
+  font-size: 18px;
+  color: #F6DF9E;
+}
+
+.fasting-sub {
+  width: 176px;
+  height: 18px;
+  font-size: 14px;
+  color: #B4D4C8;
+}
+
+.fasting-timer {
+  font-size: 24px;
+  color: #FFFFFF;
+}
+
 .vakit-item {
   width: 358px;
   height: 60px;

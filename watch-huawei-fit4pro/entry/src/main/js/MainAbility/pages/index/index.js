@@ -42,6 +42,8 @@ export default {
     fsTimerText: '00:00:00',
     fsSubText: '',
     heroBorderColor: '#156248',
+    heroProgressColor: '#E5B95C',
+    heroSubLine: '',
     showWarnTag: false,
     warnTagText: '',
     warnTagColor: '#C65D07',
@@ -128,9 +130,14 @@ export default {
   },
 
   ensurePrayerDays: function (now) {
-    var key = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate() + '#' + this.locKey + '#' + this.methodId;
+    var cfg = this.userSettings || storageHelper.DEFAULT_SETTINGS;
+    var dateOnlyKey = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
+    var key = dateOnlyKey + '#' + this.locKey + '#' + this.methodId + '#' + cfg.sabahMode + '#' + cfg.sabahDelayMin;
     if (this.cachedDateKey === key && this.todayDay && this.tomorrowDay) {
       return;
+    }
+    if (this.cachedDateKey && this.cachedDateKey.indexOf(dateOnlyKey + '#') !== 0) {
+      this.firedAlerts = {};
     }
     var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0, 0);
     this.todayDay = prayerEngine.calculatePrayerDay(
@@ -158,13 +165,18 @@ export default {
   updateTick: function () {
     var now = new Date();
     this.ensurePrayerDays(now);
-    var status = prayerEngine.evaluateLiveStatus(this.todayDay, this.tomorrowDay, now);
     var cfg = this.userSettings || storageHelper.DEFAULT_SETTINGS;
+    var status = prayerEngine.evaluateLiveStatus(this.todayDay, this.tomorrowDay, now, cfg);
+    var urg = status.urgency;
+    var showFasting = this.todayDay.isRamadan || cfg.fastingMode;
 
     this.nextName = status.nextName;
     this.nextTimeText = status.nextTimeText;
     this.remainingText = status.remainingText;
     this.progressPercent = status.progressPercent;
+    this.heroSubLine = showFasting
+      ? (status.fasting.label + ': ' + status.fasting.remainingText + ' (' + status.fasting.targetText + ')')
+      : this.hijriText;
 
     if (status.activeKerahat) {
       this.isKerahat = true;
@@ -177,27 +189,25 @@ export default {
       this.fsSubText = 'Çıkış: ' + this.kerahatRange + ' • ' + this.nextName + ' ' + this.nextTimeText;
     } else {
       this.isKerahat = false;
-      this.fsBgColor = (cfg.warn5 && status.remainingSec <= 300) ? '#360F0F' : '#061C15';
+      this.fsBgColor = urg.fsBgColor;
       this.fsLabelText = this.nextName + ' Vaktine Kalan';
       this.fsTimerText = this.remainingText;
-      this.fsSubText = this.nextName + ' • ' + this.nextTimeText + ' • ' + this.hijriText;
+      this.fsSubText = showFasting
+        ? (this.nextName + ' ' + this.nextTimeText + ' • ' + status.fasting.label + ' ' + status.fasting.remainingText)
+        : (this.nextName + ' • ' + this.nextTimeText + ' • ' + this.hijriText);
     }
 
     if (this.alertActive) {
       this.alertTimerText = (this.alertKind === 'KERAHAT') ? this.kerahatRemainingText : this.remainingText;
     }
 
-    // Highlight 5m / 15m / Friday 30m windows visibly on BOTH normal and full-screen views
-    if (cfg.warn5 && status.remainingSec <= 300 && status.remainingSec > 0) {
+    // 4-stage last-60m urgency colors (Green 60-31 -> Gold 30-16 -> Orange 15-6 -> Red 5-1) + Friday highlight
+    this.heroBorderColor = urg.borderColor;
+    this.heroProgressColor = urg.accentColor;
+    if (urg.inLast60) {
       this.showWarnTag = true;
-      this.warnTagText = 'SON 5 DK UYARISI!';
-      this.warnTagColor = '#C9382B';
-      this.heroBorderColor = '#FF6B57';
-    } else if (cfg.warn15 && status.remainingSec <= 900 && status.remainingSec > 300) {
-      this.showWarnTag = true;
-      this.warnTagText = '15 DK UYARISI AKTİF';
-      this.warnTagColor = '#B57B14';
-      this.heroBorderColor = '#E5B95C';
+      this.warnTagText = urg.tagText;
+      this.warnTagColor = urg.tagBg;
     } else if (cfg.warnFriday && status.isFriday && status.fridayOgleRemainingSec > 900 && status.fridayOgleRemainingSec <= 1800) {
       this.showWarnTag = true;
       this.warnTagText = 'CUMA VAKTİ YAKLAŞIYOR';
@@ -206,7 +216,6 @@ export default {
     } else {
       this.showWarnTag = false;
       this.warnTagText = '';
-      this.heroBorderColor = '#156248';
     }
 
     // Trigger full-screen vibration alert when entering enabled milestone windows
@@ -216,20 +225,14 @@ export default {
       this.showFullScreenAlert(milestone);
     }
 
-    // Show next 3 upcoming prayers in compact bottom preview strip
-    var srcDay = status.isTomorrow ? this.tomorrowDay : this.todayDay;
-    var i0 = status.nextIndex;
-    var i1 = (i0 + 1) % 6;
-    var i2 = (i0 + 2) % 6;
-    var day1 = (i0 + 1 >= 6) ? this.tomorrowDay : srcDay;
-    var day2 = (i0 + 2 >= 6) ? this.tomorrowDay : srcDay;
-
-    this.preview1Name = (status.isFriday && !status.isTomorrow && i0 === 2) ? 'Cuma' : srcDay.items[i0].name;
-    this.preview1Time = srcDay.items[i0].timeText;
-    this.preview2Name = (status.isFriday && day1 === this.todayDay && i1 === 2) ? 'Cuma' : day1.items[i1].name;
-    this.preview2Time = day1.items[i1].timeText;
-    this.preview3Name = (status.isFriday && day2 === this.todayDay && i2 === 2) ? 'Cuma' : day2.items[i2].name;
-    this.preview3Time = day2.items[i2].timeText;
+    // Show next 3 upcoming slots (includes Sabah Adhan when shifted after İmsak)
+    var up = status.upcoming;
+    this.preview1Name = up[0].name;
+    this.preview1Time = up[0].timeText;
+    this.preview2Name = up[1].name;
+    this.preview2Time = up[1].timeText;
+    this.preview3Name = up[2].name;
+    this.preview3Time = up[2].timeText;
 
     this.syncViewFlags();
   },

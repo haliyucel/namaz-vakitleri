@@ -5,6 +5,16 @@
   </div>
 
   <list class="vakit-list">
+    <list-item class="fasting-item" if="{{ showFastingCard }}">
+      <div class="fasting-card">
+        <div class="fasting-left">
+          <text class="fasting-title">{{ fastingTitle }}</text>
+          <text class="fasting-sub">{{ fastingSub }}</text>
+        </div>
+        <text class="fasting-timer">{{ fastingTimer }}</text>
+      </div>
+    </list-item>
+
     <list-item class="vakit-item" for="{{ prayerRows }}" tid="id">
       <div class="row-card" style="background-color: {{ $item.bgColor }}; border-color: {{ $item.borderColor }};">
         <div class="row-left">

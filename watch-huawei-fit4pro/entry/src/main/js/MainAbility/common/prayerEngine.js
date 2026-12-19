@@ -1,8 +1,9 @@
 /**
- * Pure ES5 / JerryScript-safe multi-method astronomical prayer time & Kerahat engine
- * for Huawei Watch Fit 4 Pro (HarmonyOS Lite Wearable).
+ * Pure ES5 / JerryScript-safe multi-method astronomical prayer time, Sabah Adhan timing,
+ * Ramadan/Fasting countdown, 4-stage urgency color & Kerahat engine
+ * for Huawei Watch Fit 4 Pro & Watch GT 5 (HarmonyOS Lite Wearable).
  *
- * Calibrated identically to Android PrayerTimeCalculator.kt & CalculationMethod.kt.
+ * Calibrated identically to Android PrayerTimeCalculator.kt, AppSettings.kt & StatusBarCountdownIcon.kt.
  * Works 100% offline with tiny heap footprint.
  */
 
@@ -120,6 +121,7 @@ var HIJRI_MONTHS_TR = [
 ];
 
 var KERAHAT_MINUTES = 45;
+var DIYANET_SABAH_BEFORE_SUNRISE_MIN = 60;
 
 function positiveMod(value, mod) {
   var r = value % mod;
@@ -205,7 +207,11 @@ function sunAngleTime(jd, latitude, altitudeDeg, isMorning) {
 
 function asrTime(jd, latitude, shadowFactor) {
   var pos = sunPosition(jd);
-  var altitudeDeg = atanDeg(1.0 / (shadowFactor + tanDeg(Math.abs(latitude - pos.decl))));
+  var delta = Math.abs(latitude - pos.decl);
+  if (delta > 89.5) {
+    delta = 89.5;
+  }
+  var altitudeDeg = atanDeg(1.0 / (shadowFactor + tanDeg(delta)));
   return sunAngleTime(jd, latitude, altitudeDeg, false);
 }
 
@@ -244,7 +250,7 @@ function formatDurationMS(totalSeconds) {
   return pad2(m) + ':' + pad2(s);
 }
 
-function computeHijriDateTurkish(year, month, day) {
+function computeHijriInfo(year, month, day) {
   var jd = Math.floor(julianDay(year, month, day)) + 1;
   var l0 = jd - 1948440 + 10632;
   var n = Math.floor((l0 - 1) / 10631);
@@ -266,22 +272,40 @@ function computeHijriDateTurkish(year, month, day) {
     hDay = 30;
   }
   var hYear = 30 * n + j - 30;
-  return hDay + ' ' + HIJRI_MONTHS_TR[hMonth - 1] + ' ' + hYear;
+  return {
+    day: hDay,
+    month: hMonth,
+    year: hYear,
+    isRamadan: (hMonth === 9),
+    text: hDay + ' ' + HIJRI_MONTHS_TR[hMonth - 1] + ' ' + hYear
+  };
+}
+
+function computeHijriDateTurkish(year, month, day) {
+  return computeHijriInfo(year, month, day).text;
 }
 
 /**
  * Calculates 6 prayer times in minutes since midnight for (year, month 1..12, day).
- * Optional tzOffsetHours (defaults to local device TZ) and methodId (defaults to 'DIYANET').
+ * Includes polar latitude safety (aqrab al-bilad ±65°), per-prayer DST conversion,
+ * and post-midnight Yatsı handling.
  */
 function calculatePrayerDay(year, month, day, latitude, longitude, tzOffsetHours, methodId) {
   var method = getMethod(methodId);
-  var tz = tzOffsetHours;
-  if (tz === undefined || tz === null || isNaN(tz)) {
-    var localNoon = new Date(year, month - 1, day, 12, 0, 0);
-    tz = -localNoon.getTimezoneOffset() / 60.0;
-  }
-
+  var useLocalDst = (tzOffsetHours === undefined || tzOffsetHours === null || isNaN(tzOffsetHours));
   var jd0 = julianDay(year, month, day) - longitude / (15.0 * 24.0);
+
+  // Polar safety: if sunrise or sunset cannot occur at this latitude on this date, clamp to ±65°
+  var probeRise = sunAngleTime(jd0 + 6.0 / 24.0, latitude, -0.8333, true);
+  var probeSet = sunAngleTime(jd0 + 18.0 / 24.0, latitude, -0.8333, false);
+  var calcLat = latitude;
+  if (isNaN(probeRise) || isNaN(probeSet)) {
+    if (calcLat > 65.0) {
+      calcLat = 65.0;
+    } else if (calcLat < -65.0) {
+      calcLat = -65.0;
+    }
+  }
 
   var tImsak = 5.0 / 24.0;
   var tGunes = 6.0 / 24.0;
@@ -292,16 +316,16 @@ function calculatePrayerDay(year, month, day, latitude, longitude, tzOffsetHours
 
   var pass;
   for (pass = 0; pass < 2; pass++) {
-    var fajrH = sunAngleTime(jd0 + tImsak, latitude, -method.fajrAngle, true);
-    var sunriseH = sunAngleTime(jd0 + tGunes, latitude, -0.8333, true);
+    var fajrH = sunAngleTime(jd0 + tImsak, calcLat, -method.fajrAngle, true);
+    var sunriseH = sunAngleTime(jd0 + tGunes, calcLat, -0.8333, true);
     var dhuhrH = midDay(jd0 + tOgle);
-    var asrH = asrTime(jd0 + tIkindi, latitude, method.asrShadowFactor);
-    var sunsetH = sunAngleTime(jd0 + tAksam, latitude, -0.8333, false);
+    var asrH = asrTime(jd0 + tIkindi, calcLat, method.asrShadowFactor);
+    var sunsetH = sunAngleTime(jd0 + tAksam, calcLat, -0.8333, false);
     var ishaH;
     if (method.ishaMinAfterMaghrib > 0) {
       ishaH = sunsetH + method.ishaMinAfterMaghrib / 60.0;
     } else {
-      ishaH = sunAngleTime(jd0 + tYatsi, latitude, -method.ishaAngle, false);
+      ishaH = sunAngleTime(jd0 + tYatsi, calcLat, -method.ishaAngle, false);
     }
 
     var nightHours = positiveMod(sunriseH - sunsetH, 24.0);
@@ -316,15 +340,35 @@ function calculatePrayerDay(year, month, day, latitude, longitude, tzOffsetHours
     tYatsi = safeIsha / 24.0;
   }
 
-  var shift = tz - longitude / 15.0;
+  var lonHours = longitude / 15.0;
+  var utcDayMs = Date.UTC(year, month - 1, day, 0, 0, 0);
+
+  function toPrayerMinute(solarFrac, offsetMin) {
+    var solarHours = solarFrac * 24.0;
+    if (isNaN(solarHours) || !isFinite(solarHours)) {
+      return 0;
+    }
+    if (!useLocalDst) {
+      return hoursToTotalMinutes(solarHours + (tzOffsetHours - lonHours) + offsetMin / 60.0);
+    }
+    var utcHours = solarHours - lonHours + offsetMin / 60.0;
+    var d = new Date(utcDayMs + Math.round(utcHours * 60.0) * 60000);
+    return d.getHours() * 60 + d.getMinutes();
+  }
+
   var mins = [
-    hoursToTotalMinutes(tImsak * 24.0 + shift + method.imsakOffsetMin / 60.0),
-    hoursToTotalMinutes(tGunes * 24.0 + shift + method.gunesOffsetMin / 60.0),
-    hoursToTotalMinutes(tOgle * 24.0 + shift + method.ogleOffsetMin / 60.0),
-    hoursToTotalMinutes(tIkindi * 24.0 + shift + method.ikindiOffsetMin / 60.0),
-    hoursToTotalMinutes(tAksam * 24.0 + shift + method.aksamOffsetMin / 60.0),
-    hoursToTotalMinutes(tYatsi * 24.0 + shift + method.yatsiOffsetMin / 60.0)
+    toPrayerMinute(tImsak, method.imsakOffsetMin),
+    toPrayerMinute(tGunes, method.gunesOffsetMin),
+    toPrayerMinute(tOgle, method.ogleOffsetMin),
+    toPrayerMinute(tIkindi, method.ikindiOffsetMin),
+    toPrayerMinute(tAksam, method.aksamOffsetMin),
+    toPrayerMinute(tYatsi, method.yatsiOffsetMin)
   ];
+
+  // Post-midnight Yatsı (e.g. summer Europe 00:30 / 01:08) belongs after Akşam on the timeline
+  if (mins[5] < mins[4]) {
+    mins[5] += 1440;
+  }
 
   var items = [];
   var i;
@@ -364,11 +408,14 @@ function calculatePrayerDay(year, month, day, latitude, longitude, tzOffsetHours
     }
   ];
 
+  var hijri = computeHijriInfo(year, month, day);
   return {
     dateKey: year + '-' + pad2(month) + '-' + pad2(day),
     methodId: method.id,
     methodName: method.name,
-    hijriText: computeHijriDateTurkish(year, month, day),
+    hijriText: hijri.text,
+    hijriMonth: hijri.month,
+    isRamadan: hijri.isRamadan,
     minutes: mins,
     items: items,
     kerahat: kerahat
@@ -376,40 +423,234 @@ function calculatePrayerDay(year, month, day, latitude, longitude, tzOffsetHours
 }
 
 /**
- * Evaluates live countdown, active Kerahat, and Friday (Cuma) status at [nowDate].
+ * Resolves effective Sabah Adhan minute for [day] matching Android AppSettings.resolveSabahAdhanTime:
+ * - 'DIYANET': Güneş - 60 dk outside Ramadan, exact İmsak during Ramadan.
+ * - 'IMSAK_PLUS': İmsak + sabahDelayMin.
+ * Always clamped to [İmsak, Güneş - 5 dk].
  */
-function evaluateLiveStatus(todayDay, tomorrowDay, nowDate) {
+function resolveSabahAdhanMin(day, settings) {
+  var cfg = settings || {};
+  var imsakMin = day.minutes[0];
+  var gunesMin = day.minutes[1];
+  var latestSafe = gunesMin - 5;
+  var maxAllowed = latestSafe > imsakMin ? latestSafe : imsakMin;
+  var mode = cfg.sabahMode === 'IMSAK_PLUS' ? 'IMSAK_PLUS' : 'DIYANET';
+  var raw;
+
+  if (mode === 'DIYANET') {
+    raw = day.isRamadan ? imsakMin : (gunesMin - DIYANET_SABAH_BEFORE_SUNRISE_MIN);
+  } else {
+    var delay = typeof cfg.sabahDelayMin === 'number' ? Math.floor(cfg.sabahDelayMin) : 30;
+    if (delay < 0) {
+      delay = 0;
+    } else if (delay > 90) {
+      delay = 90;
+    }
+    raw = imsakMin + delay;
+  }
+
+  if (raw < imsakMin) {
+    return imsakMin;
+  }
+  if (raw > maxAllowed) {
+    return maxAllowed;
+  }
+  return raw;
+}
+
+/**
+ * 4-stage urgency color matching Android v1.2.4 (floor minutes so number matches live MM:SS):
+ * - 60..31 min: Green (#22C55E)
+ * - 30..16 min: Gold (#E5B95C)
+ * - 15..6 min: Orange (#F97316)
+ * - 5..1 min: Red (#EF4444)
+ */
+function urgencyStage(remainingSec) {
+  var safeSec = remainingSec > 0 ? remainingSec : 0;
+  var displayMin = Math.floor(safeSec / 60);
+  if (displayMin < 1 && safeSec > 0) {
+    displayMin = 1;
+  }
+  if (displayMin <= 0 || displayMin > 60) {
+    return {
+      inLast60: false,
+      displayMin: displayMin,
+      borderColor: '#156248',
+      accentColor: '#E5B95C',
+      fsBgColor: '#061C15',
+      tagBg: '#156248',
+      tagText: ''
+    };
+  }
+  if (displayMin <= 5) {
+    return {
+      inLast60: true,
+      displayMin: displayMin,
+      borderColor: '#EF4444',
+      accentColor: '#FF6B6B',
+      fsBgColor: '#360F0F',
+      tagBg: '#C9382B',
+      tagText: 'SON ' + displayMin + ' DK!'
+    };
+  }
+  if (displayMin <= 15) {
+    return {
+      inLast60: true,
+      displayMin: displayMin,
+      borderColor: '#F97316',
+      accentColor: '#FB923C',
+      fsBgColor: '#2B1506',
+      tagBg: '#C2510C',
+      tagText: 'SON ' + displayMin + ' DK'
+    };
+  }
+  if (displayMin <= 30) {
+    return {
+      inLast60: true,
+      displayMin: displayMin,
+      borderColor: '#E5B95C',
+      accentColor: '#F6DF9E',
+      fsBgColor: '#1E1A07',
+      tagBg: '#9C6B12',
+      tagText: 'SON ' + displayMin + ' DK'
+    };
+  }
+  return {
+    inLast60: true,
+    displayMin: displayMin,
+    borderColor: '#22C55E',
+    accentColor: '#4ADE80',
+    fsBgColor: '#062417',
+    tagBg: '#15803D',
+    tagText: 'SON ' + displayMin + ' DK'
+  };
+}
+
+/**
+ * Computes Ramadan / Fasting countdown (İftara Kalan or Sahura Kalan).
+ */
+function computeFastingStatus(todayDay, tomorrowDay, nowDate) {
+  var nowSec = nowDate.getHours() * 3600 + nowDate.getMinutes() * 60 + nowDate.getSeconds();
+  var imsakSec = todayDay.minutes[0] * 60;
+  var aksamSec = todayDay.minutes[4] * 60;
+  var rem;
+  if (nowSec >= imsakSec && nowSec < aksamSec) {
+    rem = aksamSec - nowSec;
+    return {
+      isIftar: true,
+      label: 'İftara',
+      fullLabel: 'İftara Kalan',
+      targetText: todayDay.items[4].timeText,
+      remainingSec: rem,
+      remainingText: formatDurationHMS(rem)
+    };
+  }
+  if (nowSec < imsakSec) {
+    rem = imsakSec - nowSec;
+    return {
+      isIftar: false,
+      label: 'Sahura',
+      fullLabel: 'Sahura Kalan',
+      targetText: todayDay.items[0].timeText,
+      remainingSec: rem,
+      remainingText: formatDurationHMS(rem)
+    };
+  }
+  rem = (86400 + tomorrowDay.minutes[0] * 60) - nowSec;
+  return {
+    isIftar: false,
+    label: 'Sahura',
+    fullLabel: 'Sahura Kalan',
+    targetText: tomorrowDay.items[0].timeText,
+    remainingSec: rem,
+    remainingText: formatDurationHMS(rem)
+  };
+}
+
+/**
+ * Builds chronological day timeline (6 or 7 slots when Sabah Adhan is shifted after İmsak).
+ */
+function buildTimeline(day, isFriday, settings) {
+  var slots = [];
+  var sabahMin = resolveSabahAdhanMin(day, settings);
+  var showSabah = (sabahMin > day.minutes[0]);
+  slots.push({
+    prayerIndex: 0,
+    isSabahAdhan: false,
+    name: PRAYER_NAMES[0],
+    shortName: 'İmsak',
+    minutes: day.minutes[0],
+    timeText: day.items[0].timeText
+  });
+  if (showSabah) {
+    slots.push({
+      prayerIndex: 6,
+      isSabahAdhan: true,
+      name: 'Sabah',
+      shortName: 'Sabah',
+      minutes: sabahMin,
+      timeText: formatMinutes(sabahMin)
+    });
+  }
+  var i;
+  for (i = 1; i < 6; i++) {
+    slots.push({
+      prayerIndex: i,
+      isSabahAdhan: false,
+      name: (isFriday && i === 2) ? 'Cuma (Öğle)' : PRAYER_NAMES[i],
+      shortName: (isFriday && i === 2) ? 'Cuma' : PRAYER_NAMES[i],
+      minutes: day.minutes[i],
+      timeText: day.items[i].timeText
+    });
+  }
+  return slots;
+}
+
+/**
+ * Evaluates live countdown, Sabah Adhan slot, 4-stage urgency color, active Kerahat,
+ * Friday (Cuma), and Ramadan/Fasting status at [nowDate].
+ */
+function evaluateLiveStatus(todayDay, tomorrowDay, nowDate, settings) {
   var nowSec = nowDate.getHours() * 3600 + nowDate.getMinutes() * 60 + nowDate.getSeconds();
   var isFriday = (nowDate.getDay() === 5);
-  var nextIndex = -1;
-  var nextName = PRAYER_NAMES[0];
-  var nextTimeText = tomorrowDay.items[0].timeText;
+  var todaySlots = buildTimeline(todayDay, isFriday, settings);
+  var tomorrowIsFriday = (nowDate.getDay() === 4);
+  var tomorrowSlots = buildTimeline(tomorrowDay, tomorrowIsFriday, settings);
+
+  var nextSlotIdx = -1;
+  var nextIndex = 0;
+  var nextName = tomorrowSlots[0].name;
+  var nextTimeText = tomorrowSlots[0].timeText;
   var remainingSec = 0;
   var prevSec = 0;
   var targetSec = 0;
   var isTomorrow = false;
 
   var i;
-  for (i = 0; i < 6; i++) {
-    var pSec = todayDay.minutes[i] * 60;
+  for (i = 0; i < todaySlots.length; i++) {
+    var pSec = todaySlots[i].minutes * 60;
     if (pSec > nowSec) {
-      nextIndex = i;
-      nextName = (isFriday && i === 2) ? 'Cuma (Öğle)' : PRAYER_NAMES[i];
-      nextTimeText = todayDay.items[i].timeText;
+      nextSlotIdx = i;
+      nextIndex = todaySlots[i].prayerIndex;
+      nextName = todaySlots[i].name;
+      nextTimeText = todaySlots[i].timeText;
       remainingSec = pSec - nowSec;
       targetSec = pSec;
-      prevSec = i > 0 ? (todayDay.minutes[i - 1] * 60) : (todayDay.minutes[5] * 60 - 86400);
+      prevSec = i > 0
+        ? (todaySlots[i - 1].minutes * 60)
+        : (todaySlots[todaySlots.length - 1].minutes * 60 - 86400);
       break;
     }
   }
 
-  if (nextIndex === -1) {
+  if (nextSlotIdx === -1) {
     isTomorrow = true;
-    nextIndex = 0;
-    nextName = PRAYER_NAMES[0];
-    nextTimeText = tomorrowDay.items[0].timeText;
-    prevSec = todayDay.minutes[5] * 60;
-    targetSec = 86400 + tomorrowDay.minutes[0] * 60;
+    nextSlotIdx = 0;
+    nextIndex = tomorrowSlots[0].prayerIndex;
+    nextName = tomorrowSlots[0].name;
+    nextTimeText = tomorrowSlots[0].timeText;
+    prevSec = todaySlots[todaySlots.length - 1].minutes * 60;
+    targetSec = 86400 + tomorrowSlots[0].minutes * 60;
     remainingSec = targetSec - nowSec;
   }
 
@@ -459,8 +700,27 @@ function evaluateLiveStatus(todayDay, tomorrowDay, nowDate) {
     }
   }
 
+  // Upcoming 3 slots for bottom preview strip
+  var upcoming = [];
+  var srcSlots = isTomorrow ? tomorrowSlots : todaySlots;
+  var u;
+  for (u = 0; u < 3; u++) {
+    var idx = nextSlotIdx + u;
+    if (idx < srcSlots.length) {
+      upcoming.push({ name: srcSlots[idx].shortName, timeText: srcSlots[idx].timeText });
+    } else {
+      var wrap = tomorrowSlots[(idx - srcSlots.length) % tomorrowSlots.length];
+      upcoming.push({ name: wrap.shortName, timeText: wrap.timeText });
+    }
+  }
+
+  var sabahMin = resolveSabahAdhanMin(todayDay, settings);
+  var urgency = urgencyStage(remainingSec);
+  var fasting = computeFastingStatus(todayDay, tomorrowDay, nowDate);
+
   return {
     nextIndex: nextIndex,
+    nextSlotIdx: nextSlotIdx,
     isTomorrow: isTomorrow,
     isFriday: isFriday,
     fridayOgleRemainingSec: fridayOgleRemainingSec,
@@ -470,7 +730,13 @@ function evaluateLiveStatus(todayDay, tomorrowDay, nowDate) {
     remainingSec: remainingSec,
     remainingText: formatDurationHMS(remainingSec),
     progressPercent: progressPercent,
-    activeKerahat: activeKerahat
+    activeKerahat: activeKerahat,
+    sabahAdhanMin: sabahMin,
+    sabahAdhanText: formatMinutes(sabahMin),
+    urgency: urgency,
+    fasting: fasting,
+    upcoming: upcoming,
+    todaySlots: todaySlots
   };
 }
 
@@ -480,7 +746,12 @@ export default {
   PRAYER_NAMES: PRAYER_NAMES,
   calculatePrayerDay: calculatePrayerDay,
   evaluateLiveStatus: evaluateLiveStatus,
+  computeHijriInfo: computeHijriInfo,
   computeHijriDateTurkish: computeHijriDateTurkish,
+  resolveSabahAdhanMin: resolveSabahAdhanMin,
+  urgencyStage: urgencyStage,
+  computeFastingStatus: computeFastingStatus,
+  buildTimeline: buildTimeline,
   formatMinutes: formatMinutes,
   formatDurationHMS: formatDurationHMS,
   formatDurationMS: formatDurationMS

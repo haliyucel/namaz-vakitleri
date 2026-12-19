@@ -105,6 +105,11 @@ function haversineKm(lat1, lon1, lat2, lon2) {
   var s1 = Math.sin(dLat / 2.0);
   var s2 = Math.sin(dLon / 2.0);
   var a = s1 * s1 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * s2 * s2;
+  if (a < 0.0) {
+    a = 0.0;
+  } else if (a > 1.0) {
+    a = 1.0;
+  }
   var c = 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a));
   return 6371.0088 * c;
 }
@@ -130,5 +135,6 @@ function findNearestCity(lat, lon) {
 export default {
   CITIES: CITIES,
   getCity: getCity,
+  haversineKm: haversineKm,
   findNearestCity: findNearestCity
 };

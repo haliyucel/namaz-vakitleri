@@ -18,8 +18,8 @@
     <list-item class="menu-item">
       <div class="menu-card" onclick="goRehber">
         <div class="menu-left">
-          <text class="menu-title">Dini Rehber (Fıkıh)</text>
-          <text class="menu-sub">Abdest, Namaz, Kerahat, Oruç</text>
+          <text class="menu-title">Dini Rehber & Dualar</text>
+          <text class="menu-sub">Fıkıh, Dualar, Zikir & Kandiller</text>
         </div>
         <text class="menu-arrow">&gt;</text>
       </div>

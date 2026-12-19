@@ -101,11 +101,11 @@ test('Cities dataset contains 87 valid cities and GPS nearest-city matcher works
   assert(nearAnk.distanceKm < 10);
 });
 
-// 5. Guide data completeness
-test('Offline Turkish fiqh guide contains Abdest, Namaz, and Oruc topics', () => {
-  assert(guideData.GUIDE_TOPICS.length >= 9);
+// 5. Guide data completeness (Abdest, Namaz, Oruc, Dualar, Kandiller)
+test('Offline Turkish guide contains Abdest, Namaz, Oruc, Dualar, and Kandiller topics', () => {
+  assert(guideData.GUIDE_TOPICS.length >= 14);
   const cats = new Set(guideData.GUIDE_TOPICS.map(t => t.category));
-  assert(cats.has('Abdest') && cats.has('Namaz') && cats.has('Oruç'));
+  assert(cats.has('Abdest') && cats.has('Namaz') && cats.has('Oruç') && cats.has('Dualar') && cats.has('Kandiller'));
   for (const t of guideData.GUIDE_TOPICS) {
     assert(t.id && t.title && Array.isArray(t.items) && t.items.length >= 2);
   }
@@ -215,6 +215,53 @@ test('watchAlert triggers 15m, 5m, Friday 30m, and Kerahat alerts and respects t
   const stK = { nextIndex: 2, isTomorrow: false, isFriday: false, fridayOgleRemainingSec: -1, nextName: 'Öğle', nextTimeText: '13:00', remainingSec: 2400, activeKerahat: { key: 'OGLE', title: 'Öğle Kerahati', rangeText: '12:15 - 13:00' } };
   const mK = watchAlert.detectAlertMilestone(stK, '2026-12-03', fired, { warnKerahat: true });
   assert(mK && mK.kind === 'KERAHAT');
+});
+
+// 9. v1.4.0 upgrades: Sabah timing, 4-stage urgency (floor), Fasting countdown, polar & post-midnight Yatsi safety
+test('Sabah timing, 4-stage urgency colors, Fasting countdown, polar safety & post-midnight Yatsi work', () => {
+  // Kastamonu Dec 14, 2026 (non-Ramadan): DIYANET Sabah = Gunes - 60 dk
+  const kast = prayerEngine.calculatePrayerDay(2026, 12, 14, 41.3765, 33.7770, 3, 'DIYANET');
+  assert.strictEqual(kast.isRamadan, false);
+  const sabahDiyanet = prayerEngine.resolveSabahAdhanMin(kast, { sabahMode: 'DIYANET' });
+  assert.strictEqual(sabahDiyanet, kast.minutes[1] - 60);
+  const sabahPlus30 = prayerEngine.resolveSabahAdhanMin(kast, { sabahMode: 'IMSAK_PLUS', sabahDelayMin: 30 });
+  assert.strictEqual(sabahPlus30, kast.minutes[0] + 30);
+
+  // Ramadan day (Feb 15, 2027 -> Ramadan 1448): DIYANET Sabah snaps to exact Imsak
+  const ram = prayerEngine.calculatePrayerDay(2027, 2, 15, 41.3765, 33.7770, 3, 'DIYANET');
+  assert.strictEqual(ram.isRamadan, true);
+  assert.strictEqual(prayerEngine.resolveSabahAdhanMin(ram, { sabahMode: 'DIYANET' }), ram.minutes[0]);
+
+  // 4-stage urgency colors & floor minute parity (31:29 -> 31 min Green, 20:45 -> 20 min Gold, 10:10 -> Orange, 4:50 -> Red)
+  const u31 = prayerEngine.urgencyStage(31 * 60 + 29);
+  assert.strictEqual(u31.displayMin, 31);
+  assert.strictEqual(u31.borderColor, '#22C55E');
+  const u20 = prayerEngine.urgencyStage(20 * 60 + 45);
+  assert.strictEqual(u20.displayMin, 20);
+  assert.strictEqual(u20.borderColor, '#E5B95C');
+  const u10 = prayerEngine.urgencyStage(10 * 60 + 10);
+  assert.strictEqual(u10.borderColor, '#F97316');
+  const u4 = prayerEngine.urgencyStage(4 * 60 + 50);
+  assert.strictEqual(u4.borderColor, '#EF4444');
+
+  // Fasting countdown (midday -> Iftara, night -> Sahura)
+  const kastNext = prayerEngine.calculatePrayerDay(2026, 12, 15, 41.3765, 33.7770, 3, 'DIYANET');
+  const fNoon = prayerEngine.computeFastingStatus(kast, kastNext, new Date(2026, 11, 14, 12, 0, 0));
+  assert.strictEqual(fNoon.isIftar, true);
+  assert.strictEqual(fNoon.label, 'İftara');
+  const fNight = prayerEngine.computeFastingStatus(kast, kastNext, new Date(2026, 11, 14, 21, 0, 0));
+  assert.strictEqual(fNight.isIftar, false);
+  assert.strictEqual(fNight.label, 'Sahura');
+
+  // Post-midnight Yatsi in Paris summer stays strictly > Aksam
+  const parisSummer = prayerEngine.calculatePrayerDay(2026, 6, 21, 48.8566, 2.3522, 2, 'MWL');
+  assert(parisSummer.minutes[5] > parisSummer.minutes[4], 'Post-midnight Yatsi must be > Aksam');
+
+  // Polar latitude (Tromso 69.65 N) summer & winter never produce 0/NaN
+  const tromsoSummer = prayerEngine.calculatePrayerDay(2026, 6, 21, 69.6492, 18.9553, 2, 'MWL');
+  const tromsoWinter = prayerEngine.calculatePrayerDay(2026, 12, 21, 69.6492, 18.9553, 1, 'MWL');
+  assert(tromsoSummer.minutes[1] > 0 && tromsoSummer.minutes[4] > tromsoSummer.minutes[1]);
+  assert(tromsoWinter.minutes[1] > 0 && tromsoWinter.minutes[4] > tromsoWinter.minutes[1]);
 });
 
 console.log('\nALL ' + passed + ' WATCH APP CHECKS PASSED!');

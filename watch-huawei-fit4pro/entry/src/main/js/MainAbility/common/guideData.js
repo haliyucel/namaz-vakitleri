@@ -1,5 +1,6 @@
 /**
- * Curated offline Turkish Hanefi / Diyanet fiqh summary cards for Huawei Watch Fit 4 Pro.
+ * Curated offline Turkish Hanefi / Diyanet fiqh, prayers, dhikr, and 2026-2028 Kandil calendar
+ * for Huawei Watch Fit 4 Pro & Watch GT 5.
  * Compact ES5 array keeps JerryScript heap footprint tiny.
  */
 var GUIDE_TOPICS = [
@@ -96,6 +97,63 @@ var GUIDE_TOPICS = [
       '• Sadece Kaza: Hata ile su kaçması, besleyici serum/iğne, erken iftar veya sahurda vakit geçmesi.',
       '• Kaza + Kefaret: Mazeretsiz bilerek yiyip içmek (60 + 1 gün).',
       '• Bozmayanlar: Unutarak yiyip içmek, göz/kulak damlası, kan aldırmak, besleyici olmayan iğne.'
+    ]
+  },
+  {
+    id: 'namaz_dualari',
+    category: 'Dualar',
+    title: 'Namaz Duaları',
+    items: [
+      '• Sübhaneke: Sübhânekellâhümme ve bi hamdik ve tebârakesmük ve teâlâ ceddük (ve celle senâük) ve lâ ilâhe ğayruk.',
+      '• Ettehiyyâtü: Ettehiyyâtü lillâhi vessalevâtü vettayyibât. Esselâmü aleyke eyyühennebiyyü ve rahmetullâhi ve berakâtüh...',
+      '• Rabbenâ: Rabbenâ âtinâ fiddünyâ haseneten ve fil-âhireti haseneten ve kınâ azâbennâr.',
+      '• Rabbenâğfirlî: Rabbenâğfirlî ve li vâlideyye ve lil-mü\'minîne yevme yekûmül-hisâb.'
+    ]
+  },
+  {
+    id: 'kisa_sureler',
+    category: 'Dualar',
+    title: 'Kısa Sureler',
+    items: [
+      '• Kevser: İnnâ a\'taynâkel-kevser. Fesalli lirabbike venhar. İnne şânieke hüvel-ebter.',
+      '• İhlâs: Kul hüvallâhü ehad. Allâhüssamed. Lem yelid ve lem yûled. Ve lem yekün lehû küfüven ehad.',
+      '• Felâk: Kul eûzü birabbil-felak. Min şerri mâ halak. Ve min şerri ğâsikın izâ vekab...',
+      '• Nâs: Kul eûzü birabbinnâs. Melikinnâs. İlâhinnâs. Min şerril-vesvâsil-hannâs...'
+    ]
+  },
+  {
+    id: 'tesbihat_zikir',
+    category: 'Dualar',
+    title: 'Namaz Tesbihatı & Zikir',
+    items: [
+      '• Selâmdan sonra: Allâhümme entesselâmü ve minkesselâm tebârekte yâ zelcelâli vel-ikrâm.',
+      '• Âyetel Kürsî okunur; ardından 33 Sübhânallâh, 33 Elhamdülillâh, 33 Allâhü Ekber çekilir.',
+      '• Sabah-Akşam (3x): Bismillâhillezî lâ yedurru measmihî şey\'ün fil-ardı ve lâ fissemâi ve hüvessemîul-alîm.'
+    ]
+  },
+  {
+    id: 'kandil_2026_2027',
+    category: 'Kandiller',
+    title: '2026–2027 Mübarek Günler',
+    items: [
+      '• 10 Ara 2026: Üç Aylar Başlangıcı (1 Recep 1448).',
+      '• 10 Ara 2026 Perşembe: Regaip Kandili.',
+      '• 5 Oca 2027 Salı: Miraç Kandili.',
+      '• 23 Oca 2027 Cumartesi: Berat Kandili.',
+      '• 8 Şub 2027 Pazartesi: Ramazan Başlangıcı.',
+      '• 5 Mar 2027 Cuma: Kadir Gecesi • 10 Mar 2027: Ramazan Bayramı.'
+    ]
+  },
+  {
+    id: 'kandil_2027_2028',
+    category: 'Kandiller',
+    title: '2027–2028 Kandil Takvimi',
+    items: [
+      '• 17 May 2027 Pazartesi: Kurban Bayramı 1. Gün.',
+      '• 6 Haz 2027 Pazar: Hicrî Yılbaşı (1449).',
+      '• 14 Ağu 2027 Cumartesi: Mevlid Kandili.',
+      '• 30 Kas 2027 Salı: Regaip Kandili.',
+      '• 28 Oca 2028 Cuma: Ramazan Başlangıcı • 22 Şub 2028: Kadir Gecesi.'
     ]
   }
 ];

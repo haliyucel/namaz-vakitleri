@@ -26,7 +26,8 @@ export default {
     });
     storageHelper.loadSettings(function (s) {
       var m = prayerEngine.getMethod(s.methodId);
-      self.settingsSummary = m.name + ' • 15/5 dk • Cuma';
+      var sb = s.sabahMode === 'IMSAK_PLUS' ? ('Sabah +' + s.sabahDelayMin) : 'Sabah -60';
+      self.settingsSummary = m.name + ' • ' + sb;
     });
     storageHelper.loadKazaState(function (k) {
       var totalP = k.sabah + k.ogle + k.ikindi + k.aksam + k.yatsi + k.vitir;
