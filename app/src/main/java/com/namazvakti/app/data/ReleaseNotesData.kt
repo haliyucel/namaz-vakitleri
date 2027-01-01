@@ -17,6 +17,18 @@ object ReleaseNotesData {
 
     val entries: List<ReleaseNoteEntry> = listOf(
         ReleaseNoteEntry(
+            version = "v1.2.6",
+            date = "01.01.2027",
+            title = "Arka Plan Bildirim Senkronizasyonu, Günlük Uzama/Kısalma, Tarih Seçici ve Sınırsız Dini Takvim",
+            changes = listOf(
+                "Bildirim çubuğu vakit kartı ve Now Bar artık tek bildirim üzerinden hafif bir ön plan servisi (PrayerBarService) ile çalışır: ekran açıkken hilaldeki dakika, renk ve ilerleme çubuğu canlı kronometreyle birebir eşzamanlı ilerler; ekran kapalıyken zamanlayıcı durur (~%0 pil) ve ekran açıldığı anda milisaniyeler içinde yenilenir.",
+                "Son 2 dakikada alarm iptali, 60+ dk beklemede donma, soğuk başlangıçta çakışan alarmların iptali ve ay başında (ör. 1 Ocak) yeni ay Diyanet takviminin arka planda otomatik indirilmesi düzeltildi.",
+                "Ana ekrana günlük gündüz süresi ve düne göre kaç dakika uzayıp kısaldığı (+X dk uzadı / -X dk kısaldı) göstergesi eklendi.",
+                "Ana ekranda yalnızca yarın değil, Önceki/Sonraki gün okları ve Takvim Seçici ile istediğiniz herhangi bir tarihin namaz ve kerahat vakitlerini anında görebilirsiniz.",
+                "2028'de biten Dini Günler ve Kandil Takvimi 2026–2030 resmi Diyanet verileri ve 2031+ sınırsız otomatik Hicri devamlılık ile uzatıldı; Ramazan İmsakiyesi ve kandil hatırlatıcıları artık hiçbir yıl kısıtına takılmaz."
+            )
+        ),
+        ReleaseNoteEntry(
             version = "v1.2.5",
             date = "13.12.2026",
             title = "Kapsamlı Kod Denetimi, Güvenlik ve Kararlılık Güncellemesi",

@@ -1165,10 +1165,12 @@ private fun TesbihAndDaysTab(
 
     val today = remember { LocalDate.now() }
     val dateFmt = remember { DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("tr", "TR")) }
-    val upcomingDays = remember(today) {
-        ReligiousGuideData.religiousDays
-            .filter { !it.date.isBefore(today) }
-            .take(8)
+    var showExtendedYears by remember { mutableStateOf(false) }
+    val upcomingDays = remember(today, showExtendedYears) {
+        ReligiousGuideData.upcomingReligiousDays(
+            fromDate = today,
+            limit = if (showExtendedYears) 65 else 14
+        )
     }
 
     LazyColumn(
@@ -1301,11 +1303,18 @@ private fun TesbihAndDaysTab(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Yaklaşan Dini Günler ve Kandiller",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Yaklaşan Dini Günler ve Kandiller",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "2026–2030 Diyanet resmi • 2031+ otomatik Hicri takvim",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     upcomingDays.forEachIndexed { idx, item ->
                         if (idx > 0) {
@@ -1341,6 +1350,16 @@ private fun TesbihAndDaysTab(
                                 )
                             }
                         }
+                    }
+                    OutlinedButton(
+                        onClick = { showExtendedYears = !showExtendedYears },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            if (showExtendedYears) "Daha Az Göster"
+                            else "Gelecek Yılları Göster (2028–2032+)"
+                        )
                     }
                 }
             }

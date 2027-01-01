@@ -211,16 +211,20 @@ object CountdownNotificationHelper {
         }
 
         val nm = NotificationManagerCompat.from(context)
-        return runCatching {
+        return try {
             if (previousIdToCancel != null && previousIdToCancel != id) {
                 nm.cancel(previousIdToCancel)
             }
             nm.notify(id, builder.build())
             triggerWarningVibration(context)
             true
-        }.onFailure { err ->
+        } catch (se: SecurityException) {
+            Log.w(TAG, "POST_NOTIFICATIONS rejected at runtime for id=$id", se)
+            false
+        } catch (err: Throwable) {
             Log.e(TAG, "Failed to post countdown notification id=$id", err)
-        }.getOrDefault(false)
+            false
+        }
     }
 
     /**

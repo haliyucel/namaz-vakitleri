@@ -289,8 +289,12 @@ object AutoLocationManager {
             .setTimeoutAfter(30L * 60L * 1000L)
             .setContentIntent(openPi)
             .build()
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(AUTO_LOCATION_NOTIF_ID, notif)
+        } catch (_: SecurityException) {
+            // Permission revoked at runtime
+        } catch (_: Throwable) {
+            // Ignore OEM notification failures
         }
     }
 }

@@ -16,6 +16,7 @@ import com.namazvakti.app.data.LocationRepository
 import com.namazvakti.app.data.NearbyMosquesRepository
 import com.namazvakti.app.data.PrayerTimesRepository
 import com.namazvakti.app.data.SettingsRepository
+import com.namazvakti.app.service.PrayerBarService
 import com.namazvakti.app.widget.PrayerTimelineWidgetProvider
 import com.namazvakti.app.widget.PrayerWidgetProvider
 
@@ -42,11 +43,14 @@ class NamazApp : Application() {
         nearbyMosquesRepository = NearbyMosquesRepository(this)
 
         AutoSilentManager.syncState(this)
-        PrayerAlarmScheduler.rescheduleAll(
-            context = this,
-            settings = settingsRepository.current(),
-            prayerTimesRepository = prayerTimesRepository
-        )
+        val currentSettings = settingsRepository.current()
+        if (PrayerAlarmScheduler.needsColdStartReschedule(this, currentSettings)) {
+            PrayerAlarmScheduler.rescheduleAll(
+                context = this,
+                settings = currentSettings,
+                prayerTimesRepository = prayerTimesRepository
+            )
+        }
         PrayerWidgetProvider.updateAll(this)
         PrayerTimelineWidgetProvider.updateAll(this)
         OngoingPrayerNotificationHelper.update(this)
@@ -55,16 +59,15 @@ class NamazApp : Application() {
     }
 
     /**
-     * Self-heals the crescent minute even if OEM battery savers / Doze delay the per-minute alarm:
-     * refreshes instantly on screen-on / unlock, and every minute while the screen is on (TIME_TICK,
-     * delivered only while the screen is on, so zero cost when the phone is idle).
+     * Keeps home-screen widgets fresh on screen-on / unlock / TIME_TICK, and acts as a backup
+     * for the persistent prayer bar if PrayerBarService is not currently running.
      */
     private fun registerLiveRefreshReceiver() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val barOn = settingsRepository.current().persistentPrayerBarEnabled
                 runCatching {
-                    if (barOn) {
+                    if (barOn && !PrayerBarService.isRunning) {
                         OngoingPrayerNotificationHelper.update(context)
                     }
                     PrayerTimelineWidgetProvider.updateAll(context)

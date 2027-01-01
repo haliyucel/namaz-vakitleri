@@ -3,10 +3,12 @@ package com.namazvakti.app.domain
 import com.namazvakti.app.model.CalculationMethod
 import com.namazvakti.app.model.PrayerDay
 import com.namazvakti.app.model.PrayerType
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -19,11 +21,64 @@ import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.tan
 
+data class DaylightChangeInfo(
+    val daylightMinutes: Long,
+    val deltaMinutesFromPreviousDay: Long,
+    val sunriseDeltaMinutes: Long,
+    val sunsetDeltaMinutes: Long
+) {
+    val hours: Long get() = daylightMinutes / 60L
+    val minutes: Long get() = daylightMinutes % 60L
+
+    fun formattedDuration(): String = "${hours}s ${minutes}dk"
+
+    fun formattedDeltaTr(): String = when {
+        deltaMinutesFromPreviousDay > 0L -> "+${deltaMinutesFromPreviousDay} dk uzadı"
+        deltaMinutesFromPreviousDay < 0L -> "${deltaMinutesFromPreviousDay} dk kısaldı"
+        else -> "Süre aynı (0 dk)"
+    }
+}
+
 /**
  * Pure-Kotlin astronomical prayer time engine with high-latitude safety and
  * Diyanet İşleri Başkanlığı (plus worldwide methods) support.
  */
 object PrayerTimeCalculator {
+
+    /**
+     * Computes true solar daylight duration (Güneş → Akşam) for [day] and how many minutes it
+     * lengthened (+) or shortened (-) compared to [previousDay]. Uses ZonedDateTime durations
+     * so DST transitions never introduce a false ±60 min jump.
+     */
+    fun computeDaylightChange(day: PrayerDay, previousDay: PrayerDay): DaylightChangeInfo {
+        val currDuration = Duration.between(
+            day.zonedDateTime(PrayerType.GUNES),
+            day.zonedDateTime(PrayerType.AKSAM)
+        ).toMinutes().coerceAtLeast(0L)
+        val prevDuration = Duration.between(
+            previousDay.zonedDateTime(PrayerType.GUNES),
+            previousDay.zonedDateTime(PrayerType.AKSAM)
+        ).toMinutes().coerceAtLeast(0L)
+
+        val currRise = day.times[PrayerType.GUNES]
+        val prevRise = previousDay.times[PrayerType.GUNES]
+        val sunriseDelta = if (currRise != null && prevRise != null) {
+            ChronoUnit.MINUTES.between(prevRise, currRise)
+        } else 0L
+
+        val currSet = day.times[PrayerType.AKSAM]
+        val prevSet = previousDay.times[PrayerType.AKSAM]
+        val sunsetDelta = if (currSet != null && prevSet != null) {
+            ChronoUnit.MINUTES.between(prevSet, currSet)
+        } else 0L
+
+        return DaylightChangeInfo(
+            daylightMinutes = currDuration,
+            deltaMinutesFromPreviousDay = currDuration - prevDuration,
+            sunriseDeltaMinutes = sunriseDelta,
+            sunsetDeltaMinutes = sunsetDelta
+        )
+    }
 
     private val HIJRI_MONTHS_TR = arrayOf(
         "Muharrem", "Safer", "Rebiülevvel", "Rebiülahir",

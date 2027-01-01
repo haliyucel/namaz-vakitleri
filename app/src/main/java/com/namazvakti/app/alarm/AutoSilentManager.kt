@@ -348,8 +348,12 @@ object AutoSilentManager {
             .addAction(0, "Şimdi Sesliye Al", restoreIntent)
             .build()
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_SILENT, notif)
+        } catch (_: SecurityException) {
+            // Permission revoked at runtime
+        } catch (_: Throwable) {
+            // Ignore OEM notification failures
         }
     }
 

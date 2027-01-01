@@ -1,6 +1,9 @@
 package com.namazvakti.app.data
 
+import com.namazvakti.app.domain.HijriCalendarConverter
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 
 enum class FiqhCategory(val label: String) {
     ABDEST("Abdest ve Gusül"),
@@ -28,12 +31,14 @@ data class TesbihPreset(
 data class ReligiousDayItem(
     val name: String,
     val date: LocalDate,
-    val hijriNote: String
+    val hijriNote: String,
+    val isEstimated: Boolean = false
 )
 
 /**
  * Curated offline Turkish fiqh guide (Diyanet İlmihali / Hanefi standard),
- * Namaz Tesbihatı presets, and upcoming 2026–2028 Religious Days calendar.
+ * Namaz Tesbihatı presets, and unlimited Religious Days calendar
+ * (official Diyanet 2026–2030 + automatic Hijri continuation for 2031 and beyond).
  */
 object ReligiousGuideData {
 
@@ -231,23 +236,208 @@ object ReligiousGuideData {
         TesbihPreset("Salavat-ı Şerife", "اَللّٰهُمَّ صَلِّ عَلٰى مُحَمَّدٍ", "Allah'ım, Muhammed'e (s.a.v.) salât eyle", 100)
     )
 
-    /** Official Diyanet religious days calendar (2026–2028) for upcoming countdowns. */
-    val religiousDays: List<ReligiousDayItem> = listOf(
+    private val LAST_OFFICIAL_DIYANET_DATE: LocalDate = LocalDate.of(2030, 12, 31)
+
+    /**
+     * Verified official T.C. Diyanet İşleri Başkanlığı Religious Days Calendar (2026–2030).
+     * Kandil dates correspond to the official evening on which each blessed night begins.
+     */
+    val officialDiyanetDays: List<ReligiousDayItem> = listOf(
+        // 2026 (Hicri 1448)
         ReligiousDayItem("Üç Ayların Başlangıcı", LocalDate.of(2026, 12, 10), "1 Recep 1448"),
         ReligiousDayItem("Regaip Kandili", LocalDate.of(2026, 12, 10), "Recep Ayının İlk Cuma Gecesi"),
-        ReligiousDayItem("Miraç Kandili", LocalDate.of(2027, 1, 5), "27 Recep 1448"),
-        ReligiousDayItem("Berat Kandili", LocalDate.of(2027, 1, 22), "15 Şaban 1448"),
+
+        // 2027 (Hicri 1448–1449)
+        ReligiousDayItem("Miraç Kandili", LocalDate.of(2027, 1, 4), "26 Recep 1448 akşamı"),
+        ReligiousDayItem("Berat Kandili", LocalDate.of(2027, 1, 22), "14 Şaban 1448 akşamı"),
         ReligiousDayItem("Ramazan Başlangıcı", LocalDate.of(2027, 2, 8), "1 Ramazan 1448"),
-        ReligiousDayItem("Kadir Gecesi", LocalDate.of(2027, 3, 5), "27 Ramazan 1448"),
+        ReligiousDayItem("Kadir Gecesi", LocalDate.of(2027, 3, 5), "26 Ramazan 1448 akşamı"),
+        ReligiousDayItem("Ramazan Bayramı Arefesi", LocalDate.of(2027, 3, 8), "29 Ramazan 1448"),
         ReligiousDayItem("Ramazan Bayramı (1. Gün)", LocalDate.of(2027, 3, 9), "1 Şevval 1448"),
+        ReligiousDayItem("Kurban Bayramı Arefesi", LocalDate.of(2027, 5, 15), "9 Zilhicce 1448"),
         ReligiousDayItem("Kurban Bayramı (1. Gün)", LocalDate.of(2027, 5, 16), "10 Zilhicce 1448"),
         ReligiousDayItem("Hicri Yılbaşı (1449)", LocalDate.of(2027, 6, 6), "1 Muharrem 1449"),
         ReligiousDayItem("Aşure Günü", LocalDate.of(2027, 6, 15), "10 Muharrem 1449"),
-        ReligiousDayItem("Mevlid Kandili", LocalDate.of(2027, 8, 14), "12 Rebiülevvel 1449"),
+        ReligiousDayItem("Mevlid Kandili", LocalDate.of(2027, 8, 13), "11 Rebiülevvel 1449 akşamı"),
         ReligiousDayItem("Üç Ayların Başlangıcı", LocalDate.of(2027, 11, 29), "1 Recep 1449"),
-        ReligiousDayItem("Regaip Kandili", LocalDate.of(2027, 12, 2), "Recep Ayının İlk Cuma Gecesi"),
-        ReligiousDayItem("Miraç Kandili", LocalDate.of(2027, 12, 25), "27 Recep 1449"),
-        ReligiousDayItem("Berat Kandili", LocalDate.of(2028, 1, 11), "15 Şaban 1449"),
-        ReligiousDayItem("Ramazan Başlangıcı", LocalDate.of(2028, 1, 28), "1 Ramazan 1449")
+        ReligiousDayItem("Regaip Kandili", LocalDate.of(2027, 12, 2), "4 Recep 1449 akşamı"),
+        ReligiousDayItem("Miraç Kandili", LocalDate.of(2027, 12, 24), "26 Recep 1449 akşamı"),
+
+        // 2028 (Hicri 1449–1450)
+        ReligiousDayItem("Berat Kandili", LocalDate.of(2028, 1, 11), "14 Şaban 1449 akşamı"),
+        ReligiousDayItem("Ramazan Başlangıcı", LocalDate.of(2028, 1, 28), "1 Ramazan 1449"),
+        ReligiousDayItem("Kadir Gecesi", LocalDate.of(2028, 2, 22), "26 Ramazan 1449 akşamı"),
+        ReligiousDayItem("Ramazan Bayramı Arefesi", LocalDate.of(2028, 2, 25), "29 Ramazan 1449"),
+        ReligiousDayItem("Ramazan Bayramı (1. Gün)", LocalDate.of(2028, 2, 26), "1 Şevval 1449"),
+        ReligiousDayItem("Kurban Bayramı Arefesi", LocalDate.of(2028, 5, 4), "9 Zilhicce 1449"),
+        ReligiousDayItem("Kurban Bayramı (1. Gün)", LocalDate.of(2028, 5, 5), "10 Zilhicce 1449"),
+        ReligiousDayItem("Hicri Yılbaşı (1450)", LocalDate.of(2028, 5, 25), "1 Muharrem 1450"),
+        ReligiousDayItem("Aşure Günü", LocalDate.of(2028, 6, 3), "10 Muharrem 1450"),
+        ReligiousDayItem("Mevlid Kandili", LocalDate.of(2028, 8, 2), "11 Rebiülevvel 1450 akşamı"),
+        ReligiousDayItem("Üç Ayların Başlangıcı", LocalDate.of(2028, 11, 18), "1 Recep 1450"),
+        ReligiousDayItem("Regaip Kandili", LocalDate.of(2028, 11, 23), "Recep Ayının İlk Cuma Gecesi"),
+        ReligiousDayItem("Miraç Kandili", LocalDate.of(2028, 12, 13), "26 Recep 1450 akşamı"),
+        ReligiousDayItem("Berat Kandili", LocalDate.of(2028, 12, 30), "14 Şaban 1450 akşamı"),
+
+        // 2029 (Hicri 1450–1451)
+        ReligiousDayItem("Ramazan Başlangıcı", LocalDate.of(2029, 1, 16), "1 Ramazan 1450"),
+        ReligiousDayItem("Kadir Gecesi", LocalDate.of(2029, 2, 10), "26 Ramazan 1450 akşamı"),
+        ReligiousDayItem("Ramazan Bayramı Arefesi", LocalDate.of(2029, 2, 13), "29 Ramazan 1450"),
+        ReligiousDayItem("Ramazan Bayramı (1. Gün)", LocalDate.of(2029, 2, 14), "1 Şevval 1450"),
+        ReligiousDayItem("Kurban Bayramı Arefesi", LocalDate.of(2029, 4, 23), "9 Zilhicce 1450"),
+        ReligiousDayItem("Kurban Bayramı (1. Gün)", LocalDate.of(2029, 4, 24), "10 Zilhicce 1450"),
+        ReligiousDayItem("Hicri Yılbaşı (1451)", LocalDate.of(2029, 5, 14), "1 Muharrem 1451"),
+        ReligiousDayItem("Aşure Günü", LocalDate.of(2029, 5, 23), "10 Muharrem 1451"),
+        ReligiousDayItem("Mevlid Kandili", LocalDate.of(2029, 7, 23), "11 Rebiülevvel 1451 akşamı"),
+        ReligiousDayItem("Üç Ayların Başlangıcı", LocalDate.of(2029, 11, 7), "1 Recep 1451"),
+        ReligiousDayItem("Regaip Kandili", LocalDate.of(2029, 11, 8), "2 Recep 1451 akşamı"),
+        ReligiousDayItem("Miraç Kandili", LocalDate.of(2029, 12, 2), "26 Recep 1451 akşamı"),
+        ReligiousDayItem("Berat Kandili", LocalDate.of(2029, 12, 20), "14 Şaban 1451 akşamı"),
+
+        // 2030 (Hicri 1451–1452)
+        ReligiousDayItem("Ramazan Başlangıcı", LocalDate.of(2030, 1, 5), "1 Ramazan 1451"),
+        ReligiousDayItem("Kadir Gecesi", LocalDate.of(2030, 1, 30), "26 Ramazan 1451 akşamı"),
+        ReligiousDayItem("Ramazan Bayramı Arefesi", LocalDate.of(2030, 2, 3), "30 Ramazan 1451"),
+        ReligiousDayItem("Ramazan Bayramı (1. Gün)", LocalDate.of(2030, 2, 4), "1 Şevval 1451"),
+        ReligiousDayItem("Kurban Bayramı Arefesi", LocalDate.of(2030, 4, 12), "9 Zilhicce 1451"),
+        ReligiousDayItem("Kurban Bayramı (1. Gün)", LocalDate.of(2030, 4, 13), "10 Zilhicce 1451"),
+        ReligiousDayItem("Hicri Yılbaşı (1452)", LocalDate.of(2030, 5, 3), "1 Muharrem 1452"),
+        ReligiousDayItem("Aşure Günü", LocalDate.of(2030, 5, 12), "10 Muharrem 1452"),
+        ReligiousDayItem("Mevlid Kandili", LocalDate.of(2030, 7, 12), "11 Rebiülevvel 1452 akşamı"),
+        ReligiousDayItem("Üç Ayların Başlangıcı", LocalDate.of(2030, 10, 28), "1 Recep 1452"),
+        ReligiousDayItem("Regaip Kandili", LocalDate.of(2030, 10, 31), "4 Recep 1452 akşamı"),
+        ReligiousDayItem("Miraç Kandili", LocalDate.of(2030, 11, 22), "26 Recep 1452 akşamı"),
+        ReligiousDayItem("Berat Kandili", LocalDate.of(2030, 12, 9), "14 Şaban 1452 akşamı"),
+        ReligiousDayItem("Ramazan Başlangıcı", LocalDate.of(2030, 12, 26), "1 Ramazan 1452")
     )
+
+    /**
+     * Generates all 13 annual religious days for any Hijri year beyond the official 2026–2030 Diyanet table
+     * so Kandil reminders and the Religious Days calendar continue automatically without any year limit.
+     */
+    fun generateHijriYearReligiousDays(hijriYear: Int): List<ReligiousDayItem> {
+        val recepStart = HijriCalendarConverter.hijriToGregorian(hijriYear, 7, 1)
+        val regaipDate = recepStart.with(TemporalAdjusters.nextOrSame(DayOfWeek.THURSDAY))
+        val ramazanBayram = HijriCalendarConverter.hijriToGregorian(hijriYear, 10, 1)
+        return listOf(
+            ReligiousDayItem(
+                name = "Hicri Yılbaşı ($hijriYear)",
+                date = HijriCalendarConverter.hijriToGregorian(hijriYear, 1, 1),
+                hijriNote = "1 Muharrem $hijriYear • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Aşure Günü",
+                date = HijriCalendarConverter.hijriToGregorian(hijriYear, 1, 10),
+                hijriNote = "10 Muharrem $hijriYear • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Mevlid Kandili",
+                date = HijriCalendarConverter.hijriToGregorian(hijriYear, 3, 11),
+                hijriNote = "11 Rebiülevvel $hijriYear akşamı • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Üç Ayların Başlangıcı",
+                date = recepStart,
+                hijriNote = "1 Recep $hijriYear • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Regaip Kandili",
+                date = regaipDate,
+                hijriNote = "Recep ilk Cuma gecesi ($hijriYear) • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Miraç Kandili",
+                date = HijriCalendarConverter.hijriToGregorian(hijriYear, 7, 26),
+                hijriNote = "26 Recep $hijriYear akşamı • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Berat Kandili",
+                date = HijriCalendarConverter.hijriToGregorian(hijriYear, 8, 14),
+                hijriNote = "14 Şaban $hijriYear akşamı • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Ramazan Başlangıcı",
+                date = HijriCalendarConverter.hijriToGregorian(hijriYear, 9, 1),
+                hijriNote = "1 Ramazan $hijriYear • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Kadir Gecesi",
+                date = HijriCalendarConverter.hijriToGregorian(hijriYear, 9, 26),
+                hijriNote = "26 Ramazan $hijriYear akşamı • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Ramazan Bayramı Arefesi",
+                date = ramazanBayram.minusDays(1),
+                hijriNote = "Ramazan son günü ($hijriYear) • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Ramazan Bayramı (1. Gün)",
+                date = ramazanBayram,
+                hijriNote = "1 Şevval $hijriYear • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Kurban Bayramı Arefesi",
+                date = HijriCalendarConverter.hijriToGregorian(hijriYear, 12, 9),
+                hijriNote = "9 Zilhicce $hijriYear • Hicri hesap",
+                isEstimated = true
+            ),
+            ReligiousDayItem(
+                name = "Kurban Bayramı (1. Gün)",
+                date = HijriCalendarConverter.hijriToGregorian(hijriYear, 12, 10),
+                hijriNote = "10 Zilhicce $hijriYear • Hicri hesap",
+                isEstimated = true
+            )
+        )
+    }
+
+    /**
+     * Precomputed sorted Religious Days calendar spanning 2026–2040
+     * (official Diyanet 2026–2030 + automatic Hijri continuation 2031–2040).
+     */
+    val religiousDays: List<ReligiousDayItem> by lazy {
+        val generated2031To2040 = (1452..1462)
+            .flatMap { generateHijriYearReligiousDays(it) }
+            .filter { it.date.isAfter(LAST_OFFICIAL_DIYANET_DATE) && it.date.year <= 2040 }
+        (officialDiyanetDays + generated2031To2040).sortedBy { it.date }
+    }
+
+    /**
+     * Returns the next [limit] upcoming religious days on or after [fromDate],
+     * automatically generating future Hijri years even well beyond 2040 so the calendar never expires.
+     */
+    fun upcomingReligiousDays(fromDate: LocalDate, limit: Int = 16): List<ReligiousDayItem> {
+        val safeLimit = limit.coerceIn(1, 200)
+        val cached = religiousDays.filter { !it.date.isBefore(fromDate) }
+        if (cached.size >= safeLimit) return cached.take(safeLimit)
+
+        val result = cached.toMutableList()
+        var nextHijriYear = maxOf(
+            1463,
+            HijriCalendarConverter.gregorianToHijri(fromDate).year - 1
+        )
+        var guard = 0
+        while (result.size < safeLimit && guard < 25) {
+            val yearEvents = generateHijriYearReligiousDays(nextHijriYear)
+                .filter { !it.date.isBefore(fromDate) && it.date.isAfter(LAST_OFFICIAL_DIYANET_DATE) }
+            for (ev in yearEvents) {
+                if (result.none { it.date == ev.date && it.name == ev.name }) {
+                    result.add(ev)
+                }
+            }
+            nextHijriYear++
+            guard++
+        }
+        return result.sortedBy { it.date }.take(safeLimit)
+    }
 }

@@ -28,6 +28,21 @@ object HijriCalendarConverter {
 
     const val RAMADAN_MONTH = 9
 
+    /**
+     * Verified official T.C. Diyanet İşleri Başkanlığı Ramadan fasting spans (1 Ramazan .. Arefe)
+     * for 2026–2031 (Hijri 1447–1452). Outside this span, tabular Hijri calculation continues indefinitely.
+     */
+    private val OFFICIAL_DIYANET_RAMADAN_WINDOWS: List<Pair<LocalDate, LocalDate>> = listOf(
+        LocalDate.of(2026, 2, 19) to LocalDate.of(2026, 3, 19), // 1447
+        LocalDate.of(2027, 2, 8) to LocalDate.of(2027, 3, 8),   // 1448
+        LocalDate.of(2028, 1, 28) to LocalDate.of(2028, 2, 25), // 1449
+        LocalDate.of(2029, 1, 16) to LocalDate.of(2029, 2, 13), // 1450
+        LocalDate.of(2030, 1, 5) to LocalDate.of(2030, 2, 3),   // 1451
+        LocalDate.of(2030, 12, 26) to LocalDate.of(2031, 1, 23) // 1452
+    )
+    private val OFFICIAL_RANGE_START = LocalDate.of(2026, 1, 1)
+    private val OFFICIAL_RANGE_END = LocalDate.of(2031, 1, 25)
+
     fun monthNameTr(month: Int): String =
         HIJRI_MONTHS_TR[(month - 1).coerceIn(0, 11)]
 
@@ -44,10 +59,29 @@ object HijriCalendarConverter {
         return jdToGregorian(jd)
     }
 
-    fun isRamadan(date: LocalDate): Boolean =
-        gregorianToHijri(date).month == RAMADAN_MONTH
+    fun isRamadan(date: LocalDate): Boolean {
+        if (!date.isBefore(OFFICIAL_RANGE_START) && !date.isAfter(OFFICIAL_RANGE_END)) {
+            return OFFICIAL_DIYANET_RAMADAN_WINDOWS.any { (start, end) ->
+                !date.isBefore(start) && !date.isAfter(end)
+            }
+        }
+        return gregorianToHijri(date).month == RAMADAN_MONTH
+    }
+
+    fun currentOrNextRamadanStart(fromDate: LocalDate): LocalDate {
+        val activeOfficial = OFFICIAL_DIYANET_RAMADAN_WINDOWS.firstOrNull { (start, end) ->
+            !fromDate.isBefore(start) && !fromDate.isAfter(end)
+        }
+        if (activeOfficial != null) return activeOfficial.first
+        return findNextRamadanStart(fromDate)
+    }
 
     fun findNextRamadanStart(fromDate: LocalDate): LocalDate {
+        val nextOfficial = OFFICIAL_DIYANET_RAMADAN_WINDOWS
+            .map { it.first }
+            .firstOrNull { !it.isBefore(fromDate) }
+        if (nextOfficial != null) return nextOfficial
+
         val h = gregorianToHijri(fromDate)
         val targetHijriYear = if (h.month < RAMADAN_MONTH || (h.month == RAMADAN_MONTH && h.day == 1)) {
             h.year

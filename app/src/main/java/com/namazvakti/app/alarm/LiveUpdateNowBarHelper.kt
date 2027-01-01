@@ -63,16 +63,36 @@ object LiveUpdateNowBarHelper {
 
     fun update(context: Context, previewMinutesOverride: Int? = null) {
         val appCtx = context.applicationContext
-        if (Build.VERSION.SDK_INT < 36) return
-        val app = appCtx as? NamazApp ?: return
+        val built = buildNotification(appCtx, previewMinutesOverride)
+        if (built == null) {
+            cancel(appCtx)
+            return
+        }
+        runCatching {
+            val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            nm?.notify(built.notificationId, built.notification)
+        }
+        if (previewMinutesOverride == null) {
+            val tick = built.nextTickMillis
+            if (tick != null) {
+                PrayerAlarmScheduler.scheduleStatusBarTick(appCtx, tick)
+            } else {
+                PrayerAlarmScheduler.cancelStatusBarTick(appCtx)
+            }
+        }
+    }
+
+    fun buildNotification(context: Context, previewMinutesOverride: Int? = null): BuiltBarNotification? {
+        val appCtx = context.applicationContext
+        if (Build.VERSION.SDK_INT < 36) return null
+        val app = appCtx as? NamazApp ?: return null
         val settings = app.settingsRepository.current()
         val isNowBarSelected = (settings.persistentPrayerBarEnabled || previewMinutesOverride != null) &&
             settings.prayerBarStyle == PrayerBarStyle.NOW_BAR_LIVE
         if (!isNowBarSelected) {
-            cancel(appCtx)
-            return
+            return null
         }
-        if (!CountdownNotificationHelper.canPostNotifications(appCtx)) return
+        if (!CountdownNotificationHelper.canPostNotifications(appCtx)) return null
 
         NotificationChannels.createAll(appCtx)
 
@@ -120,23 +140,10 @@ object LiveUpdateNowBarHelper {
         val targetZdt = activeKerahat?.endZdt ?: nextZdt
         val nowWallMillis = System.currentTimeMillis()
         val targetWallMillis = targetZdt.toInstant().toEpochMilli()
-        val (realRemMin, computedNextTick) = StatusBarCountdownIcon.computeMinuteAndNextTick(
+        val (realRemMin, nextTickMillis) = StatusBarCountdownIcon.computeMinuteAndNextTick(
             nowMillis = nowWallMillis,
             targetMillis = targetWallMillis
         )
-        if (previewMinutesOverride == null) {
-            // While >60 min remain, refresh every 15 min so static compact text ("3s 45d") never freezes for hours
-            val nextTickMillis = if (realRemMin > StatusBarCountdownIcon.MAX_COUNTDOWN_MINUTES && computedNextTick != null) {
-                minOf(computedNextTick, nowWallMillis + 15L * 60_000L)
-            } else {
-                computedNextTick
-            }
-            if (nextTickMillis != null) {
-                PrayerAlarmScheduler.scheduleStatusBarTick(appCtx, nextTickMillis)
-            } else {
-                PrayerAlarmScheduler.cancelStatusBarTick(appCtx)
-            }
-        }
         val remMin = previewMinutesOverride ?: realRemMin.coerceAtLeast(1)
         val stageColor = if (activeKerahat != null) {
             StatusBarCountdownIcon.COLOR_ORANGE
@@ -230,9 +237,11 @@ object LiveUpdateNowBarHelper {
             flags = flags or Notification.FLAG_NO_CLEAR or Notification.FLAG_ONGOING_EVENT
         }
 
-        runCatching {
-            val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            nm?.notify(NOTIFICATION_ID, notification)
-        }
+        return BuiltBarNotification(
+            notificationId = NOTIFICATION_ID,
+            notification = notification,
+            nextTickMillis = if (previewMinutesOverride == null) nextTickMillis else null,
+            targetMillis = targetWallMillis
+        )
     }
 }

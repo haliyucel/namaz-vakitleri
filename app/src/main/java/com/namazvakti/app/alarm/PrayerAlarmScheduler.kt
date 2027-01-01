@@ -23,12 +23,50 @@ import java.time.format.DateTimeFormatter
 
 object PrayerAlarmScheduler {
 
+    private const val PREFS_STATE = "namaz_alarm_scheduler_state"
+    private const val KEY_LAST_SIGNATURE = "last_sig"
+    private const val KEY_LAST_BOOT_ELAPSED = "last_boot_ts"
     private const val REQ_RESTORE_SOUND = 9901
     private const val REQ_DAILY_RESCHEDULE = 9902
     private const val REQ_TEST_SILENT = 9903
     private const val REQ_TEST_WARNING = 9904
     private const val REQ_STATUS_BAR_TICK = 9905
     private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
+
+    /**
+     * Returns false when today's exact alarms for [settings] were already registered since last reboot,
+     * preventing a cold BroadcastReceiver process start (e.g. at Güneş 07:54:00) from cancelling
+     * simultaneous alarms scheduled at the exact same second (such as Sabah Kerahat start).
+     */
+    fun needsColdStartReschedule(context: Context, settings: AppSettings): Boolean {
+        val appCtx = context.applicationContext
+        val prefs = appCtx.getSharedPreferences(PREFS_STATE, Context.MODE_PRIVATE)
+        val zone = runCatching { ZoneId.of(settings.location.timezoneId) }.getOrDefault(ZoneId.systemDefault())
+        val expectedSig = buildScheduleSignature(LocalDate.now(zone), settings)
+        val savedSig = prefs.getString(KEY_LAST_SIGNATURE, null) ?: return true
+        if (savedSig != expectedSig) return true
+        val savedBootEpoch = prefs.getLong(KEY_LAST_BOOT_ELAPSED, -1L)
+        val currentBootEpoch = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+        // If device rebooted (boot wall epoch shifted by > 2 minutes), reschedule is required
+        return kotlin.math.abs(currentBootEpoch - savedBootEpoch) > 120_000L
+    }
+
+    private fun markRescheduled(context: Context, today: LocalDate, settings: AppSettings) {
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_STATE, Context.MODE_PRIVATE)
+        val bootEpoch = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+        prefs.edit()
+            .putString(KEY_LAST_SIGNATURE, buildScheduleSignature(today, settings))
+            .putLong(KEY_LAST_BOOT_ELAPSED, bootEpoch)
+            .apply()
+    }
+
+    private fun buildScheduleSignature(today: LocalDate, s: AppSettings): String =
+        "${today}_${s.location.latitude}_${s.location.longitude}_${s.location.timezoneId}_" +
+            "${s.calculationMethod.name}_${s.sabahAdhanMode.name}_${s.sabahAdhanDelayMinutes}_" +
+            "${s.warn15MinEnabled}_${s.warn5MinEnabled}_${s.warn15EnabledPrayers.size}_${s.warn5EnabledPrayers.size}_" +
+            "${s.adhanEnabled}_${s.adhanEnabledPrayers.size}_${s.autoSilentEnabled}_${s.autoSilentPrayers.size}_" +
+            "${s.kerahatAlertEnabled}_${s.fridayReminderEnabled}_${s.sahurAlarmEnabled}_${s.kandilReminderEnabled}_" +
+            "${s.persistentPrayerBarEnabled}"
 
     fun canScheduleExactAlarms(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
@@ -275,9 +313,9 @@ object PrayerAlarmScheduler {
             }
         }
 
-        // 7. Next Kandil / Blessed Day eve reminder (1 day before at 20:00 local time)
+        // 7. Next Kandil / Blessed Day eve reminder (1 day before at 20:00 local time — works unlimited years!)
         if (settings.kandilReminderEnabled) {
-            val nextEvent = ReligiousGuideData.religiousDays
+            val nextEvent = ReligiousGuideData.upcomingReligiousDays(today, limit = 8)
                 .mapNotNull { item ->
                     val eveMillis = item.date.minusDays(1)
                         .atTime(20, 0)
@@ -305,8 +343,8 @@ object PrayerAlarmScheduler {
             }
         }
 
-        // Daily rollover reschedule at 00:05 tomorrow (lightweight exact alarm)
-        val nextMidnight = today.plusDays(1).atTime(0, 5).atZone(zone).toInstant().toEpochMilli()
+        // Daily rollover reschedule at 00:01 tomorrow (lightweight exact alarm)
+        val nextMidnight = today.plusDays(1).atTime(0, 1).atZone(zone).toInstant().toEpochMilli()
         val dailyPi = PendingIntent.getBroadcast(
             appCtx,
             REQ_DAILY_RESCHEDULE,
@@ -316,6 +354,7 @@ object PrayerAlarmScheduler {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         setAlarmCompat(appCtx, am, nextMidnight, dailyPi, useAlarmClock = false)
+        markRescheduled(appCtx, today, settings)
     }
 
     fun scheduleSilentTest(

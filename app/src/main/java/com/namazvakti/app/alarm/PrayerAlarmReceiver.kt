@@ -48,6 +48,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
         try {
             when (action) {
                 Intent.ACTION_BOOT_COMPLETED,
+                Intent.ACTION_DATE_CHANGED,
                 Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED,
                 Intent.ACTION_MY_PACKAGE_REPLACED,
@@ -57,19 +58,53 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                     AutoSilentManager.handleBootRecovery(context, settings.restoreAlwaysLoud)
                     PrayerAlarmScheduler.rescheduleAll(context, settings, app.prayerTimesRepository)
                     AutoLocationManager.syncPassiveListener(context)
-                    if (action == Intent.ACTION_TIMEZONE_CHANGED && settings.autoLocationUpdateEnabled) {
+                    val zone = runCatching { ZoneId.of(settings.location.timezoneId) }
+                        .getOrDefault(ZoneId.systemDefault())
+                    val today = LocalDate.now(zone)
+                    val tomorrow = today.plusDays(1)
+                    val needsMonthlyPrefetch = !app.prayerTimesRepository.hasCachedMonth(
+                        today, settings.location, settings.calculationMethod
+                    ) || !app.prayerTimesRepository.hasCachedMonth(
+                        tomorrow, settings.location, settings.calculationMethod
+                    )
+                    val needsTzLocationCheck =
+                        action == Intent.ACTION_TIMEZONE_CHANGED && settings.autoLocationUpdateEnabled
+                    if (needsTzLocationCheck || needsMonthlyPrefetch) {
                         val appCtx = context.applicationContext
                         val pending = goAsync()
                         wakeLockTransferred = true
                         CoroutineScope(Dispatchers.IO).launch {
                             try {
                                 withTimeoutOrNull(8_000L) {
-                                    AutoLocationManager.checkAndUpdateIfMoved(
-                                        context = appCtx,
-                                        allowNetworkFallback = true,
-                                        ignoreCooldown = true,
-                                        postNotification = true
-                                    )
+                                    if (needsTzLocationCheck) {
+                                        AutoLocationManager.checkAndUpdateIfMoved(
+                                            context = appCtx,
+                                            allowNetworkFallback = true,
+                                            ignoreCooldown = true,
+                                            postNotification = true
+                                        )
+                                    }
+                                    if (needsMonthlyPrefetch) {
+                                        val latest = app.settingsRepository.current()
+                                        app.prayerTimesRepository.getOrFetchPrayerDay(
+                                            date = today,
+                                            location = latest.location,
+                                            method = latest.calculationMethod,
+                                            forceRefresh = false
+                                        )
+                                        if (tomorrow.monthValue != today.monthValue || tomorrow.year != today.year) {
+                                            app.prayerTimesRepository.getOrFetchPrayerDay(
+                                                date = tomorrow,
+                                                location = latest.location,
+                                                method = latest.calculationMethod,
+                                                forceRefresh = false
+                                            )
+                                        }
+                                        PrayerAlarmScheduler.rescheduleAll(appCtx, latest, app.prayerTimesRepository)
+                                        PrayerWidgetProvider.updateAll(appCtx)
+                                        PrayerTimelineWidgetProvider.updateAll(appCtx)
+                                        OngoingPrayerNotificationHelper.update(appCtx)
+                                    }
                                 }
                             } finally {
                                 runCatching {
@@ -421,12 +456,14 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 ACTION_STATUS_BAR_TICK -> {
                     OngoingPrayerNotificationHelper.update(context)
                     PrayerTimelineWidgetProvider.updateAll(context)
+                    PrayerWidgetProvider.updateAll(context)
                 }
             }
 
             // Update Home Screen Widget & Persistent Prayer Bar when prayer/kerahat/silent/date/time changes
             if (action in setOf(
                     Intent.ACTION_BOOT_COMPLETED,
+                    Intent.ACTION_DATE_CHANGED,
                     Intent.ACTION_TIME_CHANGED,
                     Intent.ACTION_TIMEZONE_CHANGED,
                     Intent.ACTION_MY_PACKAGE_REPLACED,

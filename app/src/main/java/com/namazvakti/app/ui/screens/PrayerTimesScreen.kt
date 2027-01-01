@@ -21,9 +21,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Mosque
@@ -38,11 +41,15 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -52,7 +59,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,9 +84,12 @@ import com.namazvakti.app.BuildConfig
 import com.namazvakti.app.alarm.AutoSilentStatus
 import com.namazvakti.app.data.DailyWisdom
 import com.namazvakti.app.data.IslamicLibraryData
+import com.namazvakti.app.data.PrayerTimesRepository
+import com.namazvakti.app.domain.DaylightChangeInfo
 import com.namazvakti.app.domain.HijriCalendarConverter
 import com.namazvakti.app.domain.KerahatCalculator
 import com.namazvakti.app.domain.KerahatWindow
+import com.namazvakti.app.domain.PrayerTimeCalculator
 import com.namazvakti.app.model.AppSettings
 import com.namazvakti.app.model.PrayerDay
 import com.namazvakti.app.model.PrayerType
@@ -91,7 +104,9 @@ import com.namazvakti.app.ui.theme.GoldAccent
 import com.namazvakti.app.ui.theme.GoldSoft
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -103,11 +118,13 @@ data class PermissionSummary(
     val hasFullScreenIntent: Boolean = true
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrayerTimesScreen(
     settings: AppSettings,
     todayPrayers: PrayerDay,
     tomorrowPrayers: PrayerDay,
+    prayerTimesRepository: PrayerTimesRepository,
     nowEpochMillis: Long,
     isRefreshing: Boolean,
     currentlyPlayingAdhan: PrayerType?,
@@ -128,7 +145,101 @@ fun PrayerTimesScreen(
     onOpenFullScreenSettings: () -> Unit
 ) {
     val context = LocalContext.current
-    var showTomorrow by remember { mutableStateOf(false) }
+    var selectedCustomDate by remember { mutableStateOf<LocalDate?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val selectedDate = selectedCustomDate ?: todayPrayers.date
+    val isViewingToday = selectedDate == todayPrayers.date
+    val isViewingTomorrow = selectedDate == tomorrowPrayers.date
+
+    // Instant local/cached prayer day for any selected date + background official Diyanet month sync
+    var customPrayerDay by remember(selectedDate, settings.location, settings.calculationMethod, todayPrayers, tomorrowPrayers) {
+        mutableStateOf(
+            when {
+                isViewingToday -> todayPrayers
+                isViewingTomorrow -> tomorrowPrayers
+                else -> prayerTimesRepository.getPrayerDayImmediate(
+                    date = selectedDate,
+                    location = settings.location,
+                    method = settings.calculationMethod
+                )
+            }
+        )
+    }
+    var customPrevPrayerDay by remember(selectedDate, settings.location, settings.calculationMethod, todayPrayers) {
+        mutableStateOf(
+            if (selectedDate.minusDays(1) == todayPrayers.date) {
+                todayPrayers
+            } else {
+                prayerTimesRepository.getPrayerDayImmediate(
+                    date = selectedDate.minusDays(1),
+                    location = settings.location,
+                    method = settings.calculationMethod
+                )
+            }
+        )
+    }
+
+    LaunchedEffect(selectedDate, settings.location, settings.calculationMethod) {
+        if (!isViewingToday && !isViewingTomorrow) {
+            val fetched = prayerTimesRepository.getOrFetchPrayerDay(
+                date = selectedDate,
+                location = settings.location,
+                method = settings.calculationMethod,
+                forceRefresh = false
+            )
+            val prevDate = selectedDate.minusDays(1)
+            val fetchedPrev = if (prevDate == todayPrayers.date) {
+                todayPrayers
+            } else {
+                prayerTimesRepository.getOrFetchPrayerDay(
+                    date = prevDate,
+                    location = settings.location,
+                    method = settings.calculationMethod,
+                    forceRefresh = false
+                )
+            }
+            customPrayerDay = fetched
+            customPrevPrayerDay = fetchedPrev
+        }
+    }
+
+    var yesterdayPrayers by remember(todayPrayers, settings.location, settings.calculationMethod) {
+        mutableStateOf(
+            prayerTimesRepository.getPrayerDayImmediate(
+                date = todayPrayers.date.minusDays(1),
+                location = settings.location,
+                method = settings.calculationMethod
+            )
+        )
+    }
+    LaunchedEffect(todayPrayers.date, settings.location, settings.calculationMethod) {
+        val prevDate = todayPrayers.date.minusDays(1)
+        if (!prayerTimesRepository.hasCachedMonth(prevDate, settings.location, settings.calculationMethod)) {
+            yesterdayPrayers = prayerTimesRepository.getOrFetchPrayerDay(
+                date = prevDate,
+                location = settings.location,
+                method = settings.calculationMethod,
+                forceRefresh = false
+            )
+        }
+    }
+    val todayDaylightInfo = remember(todayPrayers, yesterdayPrayers) {
+        PrayerTimeCalculator.computeDaylightChange(todayPrayers, yesterdayPrayers)
+    }
+
+    val displayedDay = when {
+        isViewingToday -> todayPrayers
+        isViewingTomorrow -> tomorrowPrayers
+        else -> customPrayerDay
+    }
+    val displayedDaylightInfo = remember(displayedDay, customPrevPrayerDay, isViewingToday, todayDaylightInfo) {
+        if (isViewingToday) {
+            todayDaylightInfo
+        } else {
+            PrayerTimeCalculator.computeDaylightChange(displayedDay, customPrevPrayerDay)
+        }
+    }
 
     val zone = remember(todayPrayers.timezoneId) {
         runCatching { ZoneId.of(todayPrayers.timezoneId) }.getOrDefault(ZoneId.systemDefault())
@@ -148,7 +259,6 @@ fun PrayerTimesScreen(
         IslamicLibraryData.dailyWisdomFor(todayPrayers.date)
     }
 
-    val displayedDay = if (showTomorrow) tomorrowPrayers else todayPrayers
     val kerahatWindows = remember(displayedDay) {
         KerahatCalculator.calculateWindows(displayedDay)
     }
@@ -158,8 +268,51 @@ fun PrayerTimesScreen(
     val nextKerahat = remember(todayPrayers, tomorrowPrayers, nowEpochMillis / 60_000L) {
         KerahatCalculator.findNextWindow(todayPrayers, tomorrowPrayers, nowZdt)
     }
-    val dateFmt = remember { DateTimeFormatter.ofPattern("d MMMM yyyy, EEEE", Locale("tr", "TR")) }
+    val trLocale = remember { Locale("tr", "TR") }
+    val dateFmt = remember { DateTimeFormatter.ofPattern("d MMMM yyyy, EEEE", trLocale) }
+    val shortDateFmt = remember { DateTimeFormatter.ofPattern("d MMM yyyy", trLocale) }
     val timeFmt = remember { DateTimeFormatter.ofPattern("HH:mm") }
+
+    if (showDatePicker) {
+        val initialUtcMillis = remember(selectedDate) {
+            selectedDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialUtcMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val pickedMs = datePickerState.selectedDateMillis
+                        if (pickedMs != null) {
+                            val picked = Instant.ofEpochMilli(pickedMs).atZone(ZoneOffset.UTC).toLocalDate()
+                            selectedCustomDate = if (picked == todayPrayers.date) null else picked
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Seç")
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            selectedCustomDate = null
+                            showDatePicker = false
+                        }
+                    ) {
+                        Text("Bugün")
+                    }
+                    TextButton(onClick = { showDatePicker = false }) {
+                        Text("İptal")
+                    }
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -202,6 +355,7 @@ fun PrayerTimesScreen(
                 settings = settings,
                 dateText = todayPrayers.date.format(dateFmt),
                 hijriText = todayPrayers.hijriDateText,
+                daylightInfo = todayDaylightInfo,
                 countdown = countdownInfo,
                 activeKerahat = activeKerahat,
                 nextKerahat = nextKerahat,
@@ -506,33 +660,126 @@ fun PrayerTimesScreen(
             }
         }
 
-        // 5. Day Toggle Header (Bugün / Yarın)
+        // 5. Flexible Day Selector (Bugün / Yarın / Any Date Picker + Day Stepper)
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (showTomorrow) "Yarının Vakitleri" else "Günün Namaz Vakitleri",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceVariant
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(modifier = Modifier.padding(3.dp)) {
-                        DayPill(
-                            label = "Bugün",
-                            selected = !showTomorrow,
-                            onClick = { showTomorrow = false }
-                        )
-                        DayPill(
-                            label = "Yarın",
-                            selected = showTomorrow,
-                            onClick = { showTomorrow = true }
-                        )
+                    Text(
+                        text = when {
+                            isViewingToday -> "Günün Namaz Vakitleri"
+                            isViewingTomorrow -> "Yarının Vakitleri"
+                            selectedDate == todayPrayers.date.minusDays(1) -> "Dünün Vakitleri"
+                            else -> "${selectedDate.format(shortDateFmt)} Vakitleri"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            DayPill(
+                                label = "Bugün",
+                                selected = isViewingToday,
+                                onClick = { selectedCustomDate = null }
+                            )
+                            DayPill(
+                                label = "Yarın",
+                                selected = isViewingTomorrow,
+                                onClick = { selectedCustomDate = todayPrayers.date.plusDays(1) }
+                            )
+                            DayPill(
+                                label = "Tarih",
+                                selected = !isViewingToday && !isViewingTomorrow,
+                                onClick = { showDatePicker = true }
+                            )
+                        }
+                    }
+                }
+
+                // Step-by-day bar & tap-to-pick calendar date + daylight delta for the viewed day
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        width = if (isViewingToday) 0.6.dp else 1.2.dp,
+                        color = if (isViewingToday) MaterialTheme.colorScheme.outline.copy(alpha = 0.35f) else GoldAccent
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val prev = selectedDate.minusDays(1)
+                                selectedCustomDate = if (prev == todayPrayers.date) null else prev
+                            },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                contentDescription = "Önceki gün"
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { showDatePicker = true }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DateRange,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = displayedDay.date.format(dateFmt),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = "${displayedDay.hijriDateText} • Gündüz ${displayedDaylightInfo.formattedDuration()} (${displayedDaylightInfo.formattedDeltaTr()})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                val next = selectedDate.plusDays(1)
+                                selectedCustomDate = if (next == todayPrayers.date) null else next
+                            },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = "Sonraki gün"
+                            )
+                        }
                     }
                 }
             }
@@ -541,8 +788,8 @@ fun PrayerTimesScreen(
         // 6. Prayer Time Rows
         items(PrayerType.entries) { prayer ->
             val time = displayedDay.times[prayer]
-            val isNextToday = !showTomorrow && !countdownInfo.isTomorrow && countdownInfo.nextPrayer == prayer
-            val isPassedToday = !showTomorrow && time != null &&
+            val isNextToday = isViewingToday && !countdownInfo.isTomorrow && countdownInfo.nextPrayer == prayer
+            val isPassedToday = isViewingToday && time != null &&
                 displayedDay.zonedDateTime(prayer).isBefore(nowZdt) && !isNextToday
             val hasSilent = settings.autoSilentEnabled && prayer in settings.autoSilentPrayers
             val silentMinutes = if (hasSilent) {
@@ -577,7 +824,7 @@ fun PrayerTimesScreen(
             item {
                 KerahatScheduleCard(
                     windows = kerahatWindows,
-                    activeWindow = if (!showTomorrow) activeKerahat else null,
+                    activeWindow = if (isViewingToday) activeKerahat else null,
                     nowZdt = nowZdt,
                     timeFmt = timeFmt
                 )
@@ -651,6 +898,7 @@ private fun HeroCountdownCard(
     settings: AppSettings,
     dateText: String,
     hijriText: String,
+    daylightInfo: DaylightChangeInfo,
     countdown: NextPrayerCountdown,
     activeKerahat: KerahatWindow?,
     nextKerahat: KerahatWindow?,
@@ -803,8 +1051,8 @@ private fun HeroCountdownCard(
                 }
             }
 
-            // Dates
-            Column {
+            // Dates + Daily Daylight Duration & Lengthening/Shortening Pill
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
                     text = dateText,
                     color = Color.White.copy(alpha = 0.92f),
@@ -816,6 +1064,31 @@ private fun HeroCountdownCard(
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium
                 )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = 0.14f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WbSunny,
+                            contentDescription = null,
+                            tint = GoldSoft,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Gündüz: ${daylightInfo.formattedDuration()} • Düne göre ${daylightInfo.formattedDeltaTr()}",
+                            color = Color.White.copy(alpha = 0.94f),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
 
             // Next prayer countdown

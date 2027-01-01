@@ -674,6 +674,7 @@ private fun NamazMainApp(activity: ComponentActivity, app: NamazApp) {
                     settings = settings,
                     todayPrayers = todayPrayers,
                     tomorrowPrayers = tomorrowPrayers,
+                    prayerTimesRepository = app.prayerTimesRepository,
                     nowEpochMillis = nowMillis,
                     isRefreshing = isRefreshing,
                     currentlyPlayingAdhan = playingAdhan,

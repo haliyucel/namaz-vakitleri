@@ -19,6 +19,7 @@ import com.namazvakti.app.domain.KerahatCalculator
 import com.namazvakti.app.model.NotificationBarTheme
 import com.namazvakti.app.model.PrayerBarStyle
 import com.namazvakti.app.model.PrayerType
+import com.namazvakti.app.service.PrayerBarService
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -26,13 +27,20 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
+data class BuiltBarNotification(
+    val notificationId: Int,
+    val notification: Notification,
+    val nextTickMillis: Long?,
+    val targetMillis: Long
+)
+
 /**
  * Premium persistent Prayer Times Notification Bar (Android 8–17 / Samsung One UI):
- * - Protected against "Clear All" (Temizle) via FLAG_NO_CLEAR + instant deleteIntent restore
+ * - Protected against "Clear All" (Temizle) via PrayerBarService ForegroundService + FLAG_NO_CLEAR + restore
  * - Selectable themes: Emerald (Zümrüt), Night (Gece), System (Açık/Koyu)
  * - Always-visible color-coded crescent countdown badge + dynamic urgency progress bar
  *   (60–31 min Green -> 30–16 min Gold -> 15–6 min Orange -> 5–1 min Red)
- * - Live ticking Chronometer (0% background CPU) + crisp 6/7-prayer timetable
+ * - Live ticking Chronometer synced with screen-on ticks (0% CPU while screen is off)
  */
 object OngoingPrayerNotificationHelper {
 
@@ -43,12 +51,19 @@ object OngoingPrayerNotificationHelper {
 
     fun cancel(context: Context) {
         val appCtx = context.applicationContext
+        PrayerBarService.stop(appCtx)
         PrayerAlarmScheduler.cancelStatusBarTick(appCtx)
         runCatching {
             NotificationManagerCompat.from(appCtx).cancel(NOTIFICATION_ID)
         }
     }
 
+    /**
+     * Public entry point: routes active persistent notifications through [PrayerBarService]
+     * so Android/OEM battery managers do not freeze minute ticks while the screen is on.
+     * Falls back cleanly to direct [NotificationManagerCompat.notify] + AlarmManager if background
+     * foreground-service launch is restricted by the OS.
+     */
     fun update(context: Context, previewMinutesOverride: Int? = null) {
         val appCtx = context.applicationContext
         val app = appCtx as? NamazApp ?: return
@@ -58,17 +73,68 @@ object OngoingPrayerNotificationHelper {
             LiveUpdateNowBarHelper.cancel(appCtx)
             return
         }
-        // Strictly single notification: if user selected Samsung Now Bar mode, cancel 7-prayer card & delegate
-        if (settings.prayerBarStyle == PrayerBarStyle.NOW_BAR_LIVE && LiveUpdateNowBarHelper.isSupportedOnDevice()) {
-            runCatching { NotificationManagerCompat.from(appCtx).cancel(NOTIFICATION_ID) }
-            LiveUpdateNowBarHelper.update(appCtx, previewMinutesOverride)
+        if (!CountdownNotificationHelper.canPostNotifications(appCtx)) {
+            PrayerBarService.stop(appCtx)
             return
         }
-        // Otherwise cancel Now Bar notification so NEVER 2 notifications or 2 status icons appear!
-        LiveUpdateNowBarHelper.cancel(appCtx)
-        if (!CountdownNotificationHelper.canPostNotifications(appCtx)) return
+
+        // Keep strictly one active persistent notification via PrayerBarService
+        if (PrayerBarService.syncOrStart(appCtx, previewMinutesOverride)) {
+            return
+        }
+
+        // Fallback if OS blocks cold background FGS start (still updates notification & backup alarm)
+        val built = buildActiveNotification(appCtx, previewMinutesOverride) ?: return
+        try {
+            NotificationManagerCompat.from(appCtx).notify(built.notificationId, built.notification)
+        } catch (_: SecurityException) {
+            // Permission revoked at runtime
+        } catch (_: Throwable) {
+            // Ignore OEM notification failures
+        }
+        if (previewMinutesOverride == null) {
+            val tick = built.nextTickMillis
+            if (tick != null) {
+                PrayerAlarmScheduler.scheduleStatusBarTick(appCtx, tick)
+            } else {
+                PrayerAlarmScheduler.cancelStatusBarTick(appCtx)
+            }
+        }
+    }
+
+    /**
+     * Builds whichever single persistent notification is currently active (7-Prayer Card or Now Bar),
+     * cancelling the inactive notification ID so NEVER 2 notifications or 2 status icons appear.
+     */
+    fun buildActiveNotification(
+        context: Context,
+        previewMinutesOverride: Int? = null
+    ): BuiltBarNotification? {
+        val appCtx = context.applicationContext
+        val app = appCtx as? NamazApp ?: return null
+        val settings = app.settingsRepository.current()
+        if (!settings.persistentPrayerBarEnabled && previewMinutesOverride == null) {
+            return null
+        }
+        if (!CountdownNotificationHelper.canPostNotifications(appCtx)) return null
 
         NotificationChannels.createAll(appCtx)
+
+        if (settings.prayerBarStyle == PrayerBarStyle.NOW_BAR_LIVE && LiveUpdateNowBarHelper.isSupportedOnDevice()) {
+            runCatching { NotificationManagerCompat.from(appCtx).cancel(NOTIFICATION_ID) }
+            return LiveUpdateNowBarHelper.buildNotification(appCtx, previewMinutesOverride)
+        }
+
+        LiveUpdateNowBarHelper.cancel(appCtx)
+        return buildPremiumCardNotification(appCtx, previewMinutesOverride)
+    }
+
+    private fun buildPremiumCardNotification(
+        appCtx: Context,
+        previewMinutesOverride: Int?
+    ): BuiltBarNotification? {
+        val app = appCtx as? NamazApp ?: return null
+        val settings = app.settingsRepository.current()
 
         val zone = runCatching { ZoneId.of(settings.location.timezoneId) }
             .getOrDefault(ZoneId.systemDefault())
@@ -143,14 +209,6 @@ object OngoingPrayerNotificationHelper {
         )
         val displayMinCeil = (previewMinutesOverride ?: realMinCeil).coerceAtLeast(1)
         val inLast60Min = displayMinCeil in 1..StatusBarCountdownIcon.MAX_COUNTDOWN_MINUTES
-
-        if (previewMinutesOverride == null) {
-            if (nextTickMillis != null) {
-                PrayerAlarmScheduler.scheduleStatusBarTick(appCtx, nextTickMillis)
-            } else {
-                PrayerAlarmScheduler.cancelStatusBarTick(appCtx)
-            }
-        }
 
         val stageColor = if (activeKerahat != null) {
             StatusBarCountdownIcon.COLOR_ORANGE
@@ -349,9 +407,12 @@ object OngoingPrayerNotificationHelper {
             flags = flags or Notification.FLAG_NO_CLEAR or Notification.FLAG_ONGOING_EVENT
         }
 
-        runCatching {
-            NotificationManagerCompat.from(appCtx).notify(NOTIFICATION_ID, notification)
-        }
+        return BuiltBarNotification(
+            notificationId = NOTIFICATION_ID,
+            notification = notification,
+            nextTickMillis = if (previewMinutesOverride == null) nextTickMillis else null,
+            targetMillis = realTargetWallMillis
+        )
     }
 
     private fun brightUrgencyOnDark(remainingMin: Int, isKerahat: Boolean): Int {

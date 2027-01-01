@@ -27,6 +27,14 @@ class PrayerTimesRepository(context: Context) {
     private val cacheDir = File(context.applicationContext.filesDir, "prayer_cache").apply { mkdirs() }
     private val cacheLock = Any()
 
+    fun hasCachedMonth(
+        date: LocalDate,
+        location: LocationInfo,
+        method: CalculationMethod
+    ): Boolean = synchronized(cacheLock) {
+        cacheFile(date.year, date.monthValue, location, method).exists()
+    }
+
     /** Synchronous instant lookup: uses cached monthly official data if present, else offline calculator. */
     fun getPrayerDayImmediate(
         date: LocalDate,

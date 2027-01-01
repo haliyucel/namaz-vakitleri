@@ -112,10 +112,23 @@ class CountdownTimingTest {
         assertEquals(StatusBarCountdownIcon.COLOR_RED, StatusBarCountdownIcon.stageColor(1))
 
         val target = 1_800_000_000_000L
-        // 90 minutes left -> 1 single wakeup scheduled when the countdown reads 60:59
-        val (min90, tick90) = StatusBarCountdownIcon.computeMinuteAndNextTick(target - 90L * 60_000L, target)
+        // 90 minutes left -> capped at 15 min periodic refresh so progress bar & hour badge advance smoothly
+        val now90 = target - 90L * 60_000L
+        val (min90, tick90) = StatusBarCountdownIcon.computeMinuteAndNextTick(now90, target)
         assertEquals(90, min90)
-        assertEquals(target - 61L * 60_000L + 500L, tick90)
+        assertEquals(now90 + 15L * 60_000L, tick90)
+
+        // 70 minutes left -> enters 60-minute window right when live countdown reads 60:59
+        val now70 = target - 70L * 60_000L
+        val (min70, tick70) = StatusBarCountdownIcon.computeMinuteAndNextTick(now70, target)
+        assertEquals(70, min70)
+        assertEquals(target - 61L * 60_000L + 500L, tick70)
+
+        // 125 minutes left -> hits exact hour drop (2s -> 1s) at 120:00 -> 119:59
+        val now125 = target - 125L * 60_000L
+        val (min125, tick125) = StatusBarCountdownIcon.computeMinuteAndNextTick(now125, target)
+        assertEquals(125, min125)
+        assertEquals(target - 120L * 60_000L + 500L, tick125)
 
         // 59m 59.5s left -> displays 59 (same as live 59:59), next tick at 58:59
         val (min59, tick59) = StatusBarCountdownIcon.computeMinuteAndNextTick(target - 60L * 60_000L + 500L, target)
@@ -127,9 +140,21 @@ class CountdownTimingTest {
         assertEquals(31, min31)
         assertEquals(target - 31L * 60_000L + 500L, tick31)
 
-        // 45s left -> displays 1, no further tick (prayer arrival handles 00:00)
+        // 45s left -> displays 1 and schedules exact prayer transition right after 00:00 (never null!)
         val (min1, tick1) = StatusBarCountdownIcon.computeMinuteAndNextTick(target - 45_000L, target)
         assertEquals(1, min1)
-        assertNull(tick1)
+        assertEquals(target + 500L, tick1)
+    }
+
+    @Test
+    fun screenOffBackupTickRespectsDozeAndTransitionsAtZero() {
+        val target = 1_800_000_000_000L
+        // 45 min left -> next visual stage boundary is 30 min (at 30:59)
+        val backup45 = StatusBarCountdownIcon.computeScreenOffBackupTick(target - 45L * 60_000L, target)
+        assertEquals(target - 31L * 60_000L + 500L, backup45)
+
+        // 8 min left -> directly schedules exact transition at target + 500ms so Doze never delays 00:00
+        val backup8 = StatusBarCountdownIcon.computeScreenOffBackupTick(target - 8L * 60_000L, target)
+        assertEquals(target + 500L, backup8)
     }
 }

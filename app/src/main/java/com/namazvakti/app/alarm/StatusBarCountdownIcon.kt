@@ -61,6 +61,11 @@ object StatusBarCountdownIcon {
     /**
      * Computes the displayed remaining minutes (matching the MM part of the live countdown)
      * and the exact epoch timestamp for the next status-bar update tick.
+     *
+     * - >60 min: refreshes at most every 15 min, on exact hour drops (e.g. 3s -> 2s),
+     *   and right as the 60-minute window starts (60:59).
+     * - 60..2 min: refreshes 500 ms after every minute rollover so crescent matches live Chronometer.
+     * - <2 min: refreshes 500 ms after targetMillis (00:00) so the card flips immediately to the next prayer.
      */
     fun computeMinuteAndNextTick(nowMillis: Long, targetMillis: Long): Pair<Int, Long?> {
         val remMs = targetMillis - nowMillis
@@ -69,13 +74,44 @@ object StatusBarCountdownIcon {
         val wholeMin = remMs / 60_000L
         val display = wholeMin.toInt().coerceAtLeast(1)
         val nextTick = when {
-            // Enter the 60-minute window exactly when the countdown reads 60:59
-            wholeMin > MAX_COUNTDOWN_MINUTES -> targetMillis - (MAX_COUNTDOWN_MINUTES + 1L) * 60_000L + 500L
-            // Next minute drop (e.g. 31:00 -> 30:59)
+            wholeMin > MAX_COUNTDOWN_MINUTES -> {
+                val enter60 = targetMillis - (MAX_COUNTDOWN_MINUTES + 1L) * 60_000L + 500L
+                val hourDrop = targetMillis - (wholeMin / 60L) * 60L * 60_000L + 500L
+                val periodic = nowMillis + 15L * 60_000L
+                minOf(enter60, hourDrop, periodic)
+            }
             wholeMin >= 2 -> targetMillis - wholeMin * 60_000L + 500L
-            else -> null
+            else -> targetMillis + 500L
         }
-        return display to nextTick?.coerceAtLeast(nowMillis + 1_000L)
+        return display to nextTick.coerceAtLeast(nowMillis + 1_000L)
+    }
+
+    /**
+     * Doze-friendly alarm tick used ONLY while the screen is OFF (when nobody sees per-minute status bar ticks):
+     * respects Android's 9-minute Doze allow-while-idle throttle so AlarmManager never postpones
+     * critical urgency stage changes (60 / 30 / 15 / 5 min) or exact prayer transitions (00:00).
+     */
+    fun computeScreenOffBackupTick(nowMillis: Long, targetMillis: Long): Long? {
+        val remMs = targetMillis - nowMillis
+        if (remMs <= 0L) return null
+        val minDozeSpacingMs = 10L * 60_000L
+        val exactEnd = targetMillis + 500L
+        if (remMs <= minDozeSpacingMs) {
+            return exactEnd.coerceAtLeast(nowMillis + 1_000L)
+        }
+        // Key visual color boundaries (60->Green, 30->Gold, 15->Orange, 5->Red)
+        val stageBoundaries = longArrayOf(60L, 30L, 15L, 5L)
+        for (stage in stageBoundaries) {
+            val boundaryTs = targetMillis - (stage + 1L) * 60_000L + 500L
+            if (boundaryTs > nowMillis + 1_000L) {
+                // While >60 min away, cap at 30 min so AOD/Now Bar hour badge stays fresh
+                val cap = if (stage == 60L) nowMillis + 30L * 60_000L else boundaryTs
+                val chosen = minOf(boundaryTs, cap)
+                // If chosen boundary is within 10 min of targetMillis, avoid burning Doze right before prayer arrival
+                return if (stage == 5L) chosen else chosen.coerceAtLeast(nowMillis + 1_000L)
+            }
+        }
+        return exactEnd.coerceAtLeast(nowMillis + 1_000L)
     }
 
     /**

@@ -119,12 +119,7 @@ fun ImsakiyeDialog(
     var selectedYearMonth by remember { mutableStateOf(YearMonth.from(today)) }
 
     val ramadanStart = remember(today) {
-        val h = HijriCalendarConverter.gregorianToHijri(today)
-        if (h.month == HijriCalendarConverter.RAMADAN_MONTH) {
-            HijriCalendarConverter.hijriToGregorian(h.year, HijriCalendarConverter.RAMADAN_MONTH, 1)
-        } else {
-            HijriCalendarConverter.findNextRamadanStart(today)
-        }
+        HijriCalendarConverter.currentOrNextRamadanStart(today)
     }
 
     val days = remember(ramadanMode, selectedYearMonth, settings.location, settings.calculationMethod) {
